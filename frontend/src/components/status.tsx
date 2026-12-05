@@ -1,12 +1,15 @@
 import type { RunStatus, Severity } from "@/data/sample";
+import type { PromotionStatus } from "@/data/promotions";
+import type { AdProblem, CampaignStatus } from "@/domain/ads";
 import type { OfferStatus } from "@/domain/rules";
 import type { RulesetStatus } from "@/domain/rulesets";
-import type { Effective, EffectiveStatus } from "@/domain/types";
+import type { Effective, EffectiveStatus, PluginStage } from "@/domain/types";
 import { cn } from "@/lib/utils";
 
 /*
   Status pills. Colour always comes with a text label, and each colour means one thing:
-  green live, grey paused or off, red blocked or failing, amber warning.
+  green live, grey paused or off, red blocked or failing, amber warning, blue waiting or
+  in progress.
 */
 
 type Kind = "feed" | "shop" | "plugin" | "workspace";
@@ -18,12 +21,14 @@ const TONE: Record<EffectiveStatus, string> = {
   paused: "bg-paused-soft text-paused",
   off: "bg-paused-soft text-ink-2",
   blocked: "bg-error-soft text-error",
+  waiting: "bg-info-soft text-info",
 };
 
 const OTHER_LABEL: Record<Exclude<EffectiveStatus, "on">, string> = {
   paused: "Paused",
   off: "Off",
   blocked: "Blocked",
+  waiting: "Waiting",
 };
 
 function Pill({ tone, children, className }: { tone: string; children: React.ReactNode; className?: string }) {
@@ -117,4 +122,48 @@ export function RulesetPill({ status, className }: { status: RulesetStatus; clas
       {RULESET[status].label}
     </Pill>
   );
+}
+
+const STAGE: Record<Exclude<PluginStage, "available">, { label: string; tone: string }> = {
+  next: { label: "Coming next", tone: "bg-info-soft text-info" },
+  planned: { label: "Planned", tone: "bg-paused-soft text-ink-2" },
+};
+
+/** Release stage, for plugins that aren't available yet. */
+export function StagePill({ stage, className }: { stage: PluginStage; className?: string }) {
+  if (stage === "available") return null;
+  return (
+    <Pill tone={STAGE[stage].tone} className={className}>
+      {STAGE[stage].label}
+    </Pill>
+  );
+}
+
+const CAMPAIGN: Record<CampaignStatus, { label: string; tone: string }> = {
+  active: { label: "Running", tone: "bg-live-soft text-live" },
+  limited: { label: "Limited by budget", tone: "bg-warn-soft text-warn" },
+  paused: { label: "Paused", tone: "bg-paused-soft text-ink-2" },
+};
+
+/** A campaign's state as its ad account reports it. */
+export function CampaignPill({ status }: { status: CampaignStatus }) {
+  return <Pill tone={CAMPAIGN[status].tone}>{CAMPAIGN[status].label}</Pill>;
+}
+
+/** What's wrong now with an offer that has ad spend. */
+export function AdProblemPill({ problem }: { problem: AdProblem }) {
+  return <Pill tone={problem.severity === "error" ? "bg-error-soft text-error" : "bg-warn-soft text-warn"}>{problem.label}</Pill>;
+}
+
+const PROMOTION: Record<PromotionStatus, { label: string; tone: string }> = {
+  live: { label: "Live", tone: "bg-live-soft text-live" },
+  scheduled: { label: "Scheduled", tone: "bg-info-soft text-info" },
+  review: { label: "Under review", tone: "bg-info-soft text-info" },
+  disapproved: { label: "Disapproved", tone: "bg-error-soft text-error" },
+  ended: { label: "Ended", tone: "bg-paused-soft text-ink-2" },
+};
+
+/** A Merchant Center promotion's state as Google reports it. */
+export function PromotionPill({ status }: { status: PromotionStatus }) {
+  return <Pill tone={PROMOTION[status].tone}>{PROMOTION[status].label}</Pill>;
 }

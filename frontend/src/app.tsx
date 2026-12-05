@@ -8,6 +8,7 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/s
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { workspaceState } from "@/domain/effective";
+import { AdvertisingPage } from "@/pages/advertising";
 import { ApprovalsPage } from "@/pages/approvals";
 import { FeedDetailPage } from "@/pages/feed-detail";
 import { FeedsPage } from "@/pages/feeds";
@@ -106,6 +107,7 @@ const router = createBrowserRouter([
       { path: "issues", element: <IssuesPage /> },
       { path: "approvals", element: <ApprovalsPage /> },
       { path: "runs", element: <RunsPage /> },
+      { path: "advertising", element: <AdvertisingPage /> },
       { path: "settings", element: <SettingsPage /> },
       { path: "*", element: <NotFound /> },
     ],

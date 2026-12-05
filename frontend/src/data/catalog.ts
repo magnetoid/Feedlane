@@ -11,7 +11,8 @@ import { checkDigit13, PRINT_EDITIONS, type SourceVariant } from "@/domain/catal
       metadata), 9 small images, 9 sale prices without dates, 41 empty brands with a
       publisher, 17 short descriptions. 412 print editions are on the Walmart pilot list;
       11 of those have no page count (9 keep it in an older field) and 4 matched a Walmart
-      item with a different title.
+      item with a different title. The plain and clothbound editions of eight titles are
+      tagged as bestsellers.
 
     Irving Books Outlet: 236 variants. 6 gift cards; 4 books with no condition set.
 */
@@ -245,6 +246,17 @@ function generateOther(
   });
 }
 
+const BESTSELLERS = new Set([
+  "Pride and Prejudice",
+  "Jane Eyre",
+  "Great Expectations",
+  "Wuthering Heights",
+  "Dracula",
+  "Frankenstein",
+  "Little Women",
+  "The Picture of Dorian Gray",
+]);
+
 function irvingBooks(): SourceVariant[] {
   const domain = "irvingbooks.example";
   const books = generateBooks({ shop: "ib", products: 606, domain, skuPrefix: "", isbnOffset: 0 });
@@ -299,6 +311,12 @@ function irvingBooks(): SourceVariant[] {
   });
   for (const v of matchTitle) v.walmartMatchTitle = `${v.fields.title} (Illustrated)`;
   for (const v of [...shortPilot, ...pagesMissing, ...matchTitle, ...pilotRest]) v.fields.tags = "walmart-pilot";
+  // Bestsellers, which the Google feed labels for ads: the plain and clothbound editions of eight titles.
+  for (const v of books) {
+    const [base, collection = ""] = v.fields.title.split(": ");
+    if (BESTSELLERS.has(base) && (collection === "" || collection === "Clothbound Classics"))
+      v.fields.tags = v.fields.tags ? `${v.fields.tags}, bestseller` : "bestseller";
+  }
 
   const giftCards = generateOther(
     12,

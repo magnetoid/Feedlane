@@ -146,3 +146,42 @@ describe("recording changes", () => {
     expect(after).toBe(base);
   });
 });
+
+describe("plugins beyond the first release", () => {
+  const base = initialSettings();
+
+  it("lists every plugin as allowed and off by default, apart from the sample's", () => {
+    expect(effectivePlugin(base, "shop-ib", "amazon")).toEqual({ status: "off", reason: REASONS.offByDefault });
+    expect(effectivePlugin(base, "shop-ib", "google-ads")).toEqual({ status: "on", reason: REASONS.onForShop });
+    expect(effectivePlugin(base, "shop-ib", "walmart-connect").status).toBe("on");
+    expect(effectivePlugin(base, "shop-outlet", "google-ads").status).toBe("on");
+    expect(effectivePlugin(base, "shop-outlet", "walmart-connect")).toEqual({ status: "off", reason: REASONS.offByDefault });
+  });
+
+  it("a marketplace switched on before its release waits for it", () => {
+    const after = apply(base, { type: "shop/setPlugin", shopId: "shop-ib", pluginId: "amazon", choice: "on" });
+    expect(effectivePlugin(after, "shop-ib", "amazon")).toEqual({ status: "waiting", reason: REASONS.notReleased });
+    expect(after.audit[0]).toMatchObject({ scope: "Irving Books", setting: "Amazon", from: "Use workspace default", to: "On" });
+  });
+
+  it("a pause or a workspace ban still wins over a plugin waiting for release", () => {
+    const on = apply(base, { type: "shop/setPlugin", shopId: "shop-ib", pluginId: "ebay", choice: "on" });
+    expect(effectivePlugin(apply(on, { type: "shop/setPaused", shopId: "shop-ib", paused: true }), "shop-ib", "ebay").status).toBe("paused");
+    const banned = apply(on, { type: "workspace/setPluginAllowed", pluginId: "ebay", allowed: false });
+    expect(effectivePlugin(banned, "shop-ib", "ebay")).toEqual({ status: "off", reason: REASONS.notAllowed });
+  });
+
+  it("an ad plugin needs its channel: Google Ads stops when Google is off", () => {
+    const after = apply(base, { type: "shop/setPlugin", shopId: "shop-outlet", pluginId: "google-merchant", choice: "off" });
+    expect(effectivePlugin(after, "shop-outlet", "google-ads")).toEqual({ status: "blocked", reason: "Google is off for this shop" });
+    expect(effectivePlugin(after, "shop-ib", "google-ads").status).toBe("on");
+  });
+
+  it("an ad plugin without its connection is blocked until it's connected", () => {
+    const after = apply(base, { type: "shop/setPlugin", shopId: "shop-outlet", pluginId: "walmart-connect", choice: "on" });
+    expect(effectivePlugin(after, "shop-outlet", "walmart-connect")).toEqual({
+      status: "blocked",
+      reason: "Walmart Connect account required",
+    });
+  });
+});

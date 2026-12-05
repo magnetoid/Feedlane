@@ -1,4 +1,5 @@
-import type { Run, SettingsState } from "@/domain/types";
+import { PLUGINS } from "@/domain/plugins";
+import type { PluginId, Run, SettingsState, WorkspacePluginSetting } from "@/domain/types";
 
 export type { Run, RunStatus, Severity } from "@/domain/types";
 
@@ -15,6 +16,13 @@ const MIN = 60_000;
 const now = Date.now();
 export const ago = (minutes: number) => new Date(now - minutes * MIN).toISOString();
 
+/** Every plugin is allowed and off by default, apart from the ones the sample changes. */
+function workspacePlugins(overrides: Partial<Record<PluginId, WorkspacePluginSetting>>): Record<PluginId, WorkspacePluginSetting> {
+  return Object.fromEntries(
+    PLUGINS.map((p) => [p.id, overrides[p.id] ?? { allowed: true, defaultOn: false }]),
+  ) as Record<PluginId, WorkspacePluginSetting>;
+}
+
 export function initialSettings(): SettingsState {
   return {
     revision: 14,
@@ -23,12 +31,10 @@ export function initialSettings(): SettingsState {
       name: "Irving Books",
       paused: false,
       suspended: false,
-      plugins: {
+      plugins: workspacePlugins({
         woocommerce: { allowed: true, defaultOn: true },
         "google-merchant": { allowed: true, defaultOn: true },
-        "walmart-us": { allowed: true, defaultOn: false },
-        janus: { allowed: true, defaultOn: false },
-      },
+      }),
     },
     shops: [
       {
@@ -39,8 +45,20 @@ export function initialSettings(): SettingsState {
         language: "English",
         currency: "USD",
         paused: false,
-        plugins: { woocommerce: "default", "google-merchant": "default", "walmart-us": "on", janus: "on" },
-        connections: { woocommerce: "connected", "walmart-us": "connected" },
+        plugins: {
+          woocommerce: "default",
+          "google-merchant": "default",
+          "walmart-us": "on",
+          janus: "on",
+          "google-ads": "on",
+          "walmart-connect": "on",
+        },
+        connections: {
+          woocommerce: "connected",
+          "walmart-us": "connected",
+          "google-ads": "connected",
+          "walmart-connect": "connected",
+        },
         products: 642,
         variants: 1284,
         lastSyncedAt: ago(7),
@@ -53,8 +71,8 @@ export function initialSettings(): SettingsState {
         language: "English",
         currency: "USD",
         paused: false,
-        plugins: { woocommerce: "default", "google-merchant": "default", "walmart-us": "default", janus: "default" },
-        connections: { woocommerce: "connected" },
+        plugins: { woocommerce: "default", "google-merchant": "default", "google-ads": "on" },
+        connections: { woocommerce: "connected", "google-ads": "connected" },
         // The latest import, after 43 products were set to Draft or deleted. The feed's held runs come from it.
         products: 78,
         variants: 150,

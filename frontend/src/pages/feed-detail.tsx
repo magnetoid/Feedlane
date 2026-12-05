@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { useChange } from "@/components/change-dialog";
+import { FeedAdsTab } from "@/components/feed-ads";
 import { DELIVERY_LABEL, stoppedNote } from "@/components/feed-card";
 import { ChannelTab } from "@/components/channel-results";
 import { HeldNotice, HeldRunReview, PublishingChecksNote } from "@/components/held-run";
@@ -17,6 +18,7 @@ import { VersionsTab } from "@/components/versions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { promotionsFor } from "@/data/promotions";
 import { SOURCE_FIELDS } from "@/domain/catalog";
 import { effectiveFeed } from "@/domain/effective";
 import { plugin } from "@/domain/plugins";
@@ -39,7 +41,7 @@ import { useChannelResults } from "@/state/channel";
 import { useHeldRun } from "@/state/runs";
 import { useStore } from "@/state/store";
 
-const TABS = ["preview", "rules", "versions", "issues", "channel", "runs"] as const;
+const TABS = ["preview", "rules", "versions", "issues", "channel", "ads", "runs"] as const;
 type Tab = (typeof TABS)[number];
 
 export function FeedDetailPage() {
@@ -66,7 +68,8 @@ function FeedDetail({ feed }: { feed: Feed }) {
   const allRuns = useRuns();
 
   const requested = params.get("tab");
-  const tab: Tab = TABS.includes(requested as Tab) ? (requested as Tab) : "preview";
+  const isGoogle = feed.destination === "google-merchant";
+  const tab: Tab = TABS.includes(requested as Tab) && (requested !== "ads" || isGoogle) ? (requested as Tab) : "preview";
   const setTab = (next: string) => setParams(next === "preview" ? {} : { tab: next }, { replace: true });
 
   const shop = settings.shops.find((s) => s.id === feed.shopId)!;
@@ -80,6 +83,7 @@ function FeedDetail({ feed }: { feed: Feed }) {
   const channel = useChannelResults(feed);
   const channelProblems = (channel.counts.disapproved ?? 0) + (channel.counts.rejected ?? 0);
   const held = useHeldRun(feed);
+  const promotionProblems = promotionsFor(feed.id).filter((p) => p.status === "disapproved").length;
 
   const togglePause = () =>
     request(
@@ -179,6 +183,17 @@ function FeedDetail({ feed }: { feed: Feed }) {
                 </span>
               )}
             </TabsTrigger>
+            {isGoogle && (
+              <TabsTrigger value="ads">
+                Ads
+                {promotionProblems > 0 && (
+                  <span className="tabular rounded bg-error-soft px-1.5 text-[0.7rem] font-medium text-error">
+                    {promotionProblems}
+                    <span className="sr-only"> disapproved {promotionProblems === 1 ? "promotion" : "promotions"}</span>
+                  </span>
+                )}
+              </TabsTrigger>
+            )}
             <TabsTrigger value="runs">
               Runs ({runs.length})
               {held && <span className="rounded bg-warn-soft px-1.5 text-[0.7rem] font-medium text-warn">Held</span>}
@@ -206,6 +221,11 @@ function FeedDetail({ feed }: { feed: Feed }) {
         <TabsContent value="channel" className="mt-4">
           <ChannelTab feed={feed} />
         </TabsContent>
+        {isGoogle && (
+          <TabsContent value="ads" className="mt-4">
+            <FeedAdsTab feed={feed} />
+          </TabsContent>
+        )}
         <TabsContent value="runs" className="mt-4 space-y-4">
           {held ? <HeldRunReview held={held} /> : <PublishingChecksNote />}
           {runs.length === 0 ? (
@@ -234,10 +254,13 @@ function FeedPreview({ feed }: { feed: Feed }) {
   const ruleset = which === "draft" && open ? open : published;
   const build = buildFor(feed, ruleset.rules);
 
+  // A link can open one offer: ?offer=<key> searches for its SKU and selects it.
+  const [params] = useSearchParams();
+  const linked = params.get("offer") ?? undefined;
   const [filter, setFilter] = useState<Filter>("all");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(() => (linked && build.byKey.get(linked)?.sku) ?? "");
   const [limit, setLimit] = useState(PAGE);
-  const [selectedKey, setSelectedKey] = useState<string>();
+  const [selectedKey, setSelectedKey] = useState<string | undefined>(linked);
 
   const q = query.trim().toLowerCase();
   const matches = build.offers.filter(

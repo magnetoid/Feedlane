@@ -16,7 +16,8 @@ import type { Feed, Run, SettingsState, Shop } from "@/domain/types";
 */
 
 const SETTINGS_KEY = "feedlane.settings.v1";
-const RULES_KEY = "feedlane.rules.v1";
+// v2: the Google template gained ad labels, so rules saved before then start again from the sample.
+const RULES_KEY = "feedlane.rules.v2";
 const CHANNEL_KEY = "feedlane.channel.v1";
 const RUNS_KEY = "feedlane.runs.v1";
 const SCOPE_KEY = "feedlane.scope.v1";
@@ -75,8 +76,20 @@ function loadSettings(): SettingsState {
       ...fresh,
       revision: saved.revision,
       audit: saved.audit,
-      workspace: { ...fresh.workspace, ...saved.workspace },
-      shops: fresh.shops.map((shop) => ({ ...shop, ...saved.shops.find((s) => s.id === shop.id) })),
+      // Merge plugin by plugin, so plugins added since the settings were saved get their sample values.
+      workspace: {
+        ...fresh.workspace,
+        ...saved.workspace,
+        plugins: { ...fresh.workspace.plugins, ...saved.workspace?.plugins },
+      },
+      shops: fresh.shops.map((shop) => {
+        const own = saved.shops.find((s) => s.id === shop.id);
+        return {
+          ...shop,
+          ...own,
+          plugins: { ...shop.plugins, ...own?.plugins },
+        };
+      }),
       feeds: fresh.feeds.map((feed) => ({ ...feed, ...saved.feeds.find((f) => f.id === feed.id) })),
     };
   } catch {

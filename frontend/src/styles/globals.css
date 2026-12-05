@@ -44,6 +44,15 @@
   --st-info: #2c66c9;
   --st-info-soft: #e4ecfa;
 
+  /*
+    Chart series, for charts that compare two measures. Checked with the data-viz palette
+    validator against the white surface: both clear 3:1, and they stay apart for every
+    kind of colour blindness. Sales is a brighter step of the brand teal, which reads grey
+    at chart line weight.
+  */
+  --series-sales: #0a8f85;
+  --series-spend: #6a4ce2;
+
   --radius-control: 6px;
   --radius-card: 10px;
   --radius-overlay: 14px;
@@ -122,6 +131,9 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+
+  --color-series-sales: var(--series-sales);
+  --color-series-spend: var(--series-spend);
 
   --color-paper: var(--paper);
   --color-surface: var(--surface);

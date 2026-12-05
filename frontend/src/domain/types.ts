@@ -7,8 +7,52 @@
   can be checked against the backend later.
 */
 
-export type PluginId = "woocommerce" | "google-merchant" | "walmart-us" | "janus";
-export type PluginCategory = "source" | "destination" | "feature";
+export type PluginId =
+  // Sources
+  | "woocommerce"
+  | "shopify"
+  | "file-import"
+  | "medusa"
+  // Marketplaces
+  | "walmart-us"
+  | "amazon"
+  | "ebay"
+  | "etsy"
+  | "target-plus"
+  | "best-buy"
+  | "wayfair"
+  | "newegg"
+  | "abebooks"
+  | "kaufland"
+  | "bol"
+  | "allegro"
+  | "mercado-libre"
+  | "zalando"
+  // Shopping channels
+  | "google-merchant"
+  | "meta-catalog"
+  | "microsoft-merchant"
+  | "pinterest"
+  | "tiktok"
+  | "snapchat"
+  // Paid ads
+  | "google-ads"
+  | "walmart-connect"
+  | "meta-ads"
+  | "microsoft-ads"
+  | "amazon-ads"
+  | "pinterest-ads"
+  | "tiktok-ads"
+  | "snapchat-ads"
+  | "criteo"
+  // Features
+  | "janus";
+
+/** "channel" is a shopping channel: a product catalog for free listings and the ads that run on it. */
+export type PluginCategory = "source" | "marketplace" | "channel" | "ads" | "feature";
+
+/** "available" plugins work today; the others can be switched on and start when they're released. */
+export type PluginStage = "available" | "next" | "planned";
 
 export interface PluginDef {
   id: PluginId;
@@ -16,8 +60,11 @@ export interface PluginDef {
   /** Short label for tight spaces such as table cells and reasons. */
   shortName: string;
   category: PluginCategory;
+  stage: PluginStage;
   version: string;
   summary: string;
+  /** Where a marketplace sells. */
+  markets?: string;
   /** Other plugins that must be on in the same shop for this one to work. */
   requires: PluginId[];
   /** Set when the plugin needs a per-shop connection before it can run. */
@@ -52,7 +99,8 @@ export interface Shop {
   language: string;
   currency: string;
   paused: boolean;
-  plugins: Record<PluginId, ShopPluginChoice>;
+  /** The shop's choice per plugin; a plugin it hasn't chosen for uses the workspace default. */
+  plugins: Partial<Record<PluginId, ShopPluginChoice>>;
   connections: Partial<Record<PluginId, ConnectionStatus>>;
   products: number;
   variants: number;
@@ -133,7 +181,8 @@ export interface SettingsState {
 }
 
 /* What actually applies once every level above has had its say. */
-export type EffectiveStatus = "on" | "off" | "paused" | "blocked";
+/** "waiting" is a plugin that's switched on but not released yet. */
+export type EffectiveStatus = "on" | "off" | "paused" | "blocked" | "waiting";
 
 export interface Effective {
   status: EffectiveStatus;

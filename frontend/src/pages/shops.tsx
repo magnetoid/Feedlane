@@ -36,15 +36,21 @@ export function ShopsPage() {
               </dl>
 
               <ul className="flex-1 divide-y divide-line">
-                {PLUGINS.map((def) => (
-                  <li key={def.id} className="flex items-center justify-between gap-3 px-5 py-2.5">
-                    <span className="text-ink">{def.name}</span>
-                    <EffectiveState effective={effectivePlugin(settings, shop.id, def.id)} kind="plugin" className="justify-end" />
-                  </li>
-                ))}
+                {PLUGINS.map((def) => ({ def, eff: effectivePlugin(settings, shop.id, def.id) }))
+                  .filter(({ eff }) => eff.status !== "off")
+                  .map(({ def, eff }) => (
+                    <li key={def.id} className="flex items-center justify-between gap-3 px-5 py-2.5">
+                      <span className="text-ink">{def.name}</span>
+                      <EffectiveState effective={eff} kind="plugin" className="justify-end" />
+                    </li>
+                  ))}
               </ul>
 
               <div className="border-t border-line px-5 py-3">
+                <p className="mb-1 text-xs text-ink-2">
+                  {plural(PLUGINS.filter((def) => effectivePlugin(settings, shop.id, def.id).status === "off").length, "other plugin")}{" "}
+                  off for this shop.
+                </p>
                 <Link to={`/settings#${shop.id}`} className="text-brand underline-offset-4 hover:underline">
                   Change plugins for {shop.name}
                 </Link>

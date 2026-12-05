@@ -75,6 +75,13 @@ export const SPECS: Partial<Record<PluginId, DestinationSpec>> = {
       { name: "brand", required: false },
       { name: "condition", required: true },
       { name: "google_product_category", required: false },
+      // For ads: labels to split campaigns by, and destinations an offer stays out of.
+      { name: "custom_label_0", required: false },
+      { name: "custom_label_1", required: false },
+      { name: "custom_label_2", required: false },
+      { name: "custom_label_3", required: false },
+      { name: "custom_label_4", required: false },
+      { name: "excluded_destination", required: false },
     ],
   },
   "walmart-us": {

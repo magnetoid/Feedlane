@@ -1,18 +1,22 @@
-import { useEffect } from "react";
+import { ChevronDown } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { toast } from "sonner";
 import { useChange } from "@/components/change-dialog";
 import { PageHeader, Panel, Section } from "@/components/page";
-import { EffectiveState } from "@/components/status";
+import { Segmented } from "@/components/segmented";
+import { EffectiveState, StagePill } from "@/components/status";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { effectiveFeed, effectivePlugin, effectiveShop, workspaceState } from "@/domain/effective";
-import { CATEGORY_LABEL, PLUGINS } from "@/domain/plugins";
+import { CATEGORY_GROUPS, CATEGORY_LABEL, PLUGINS } from "@/domain/plugins";
 import { CHOICE_LABEL } from "@/domain/reducer";
-import type { PluginDef, Shop, ShopPluginChoice } from "@/domain/types";
+import type { PluginCategory, PluginDef, Shop, ShopPluginChoice } from "@/domain/types";
 import { dateTime, timeAgo } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { useStore } from "@/state/store";
 
 export function SettingsPage() {
@@ -125,94 +129,120 @@ function WorkspaceSection() {
   );
 }
 
+type CategoryFilter = "all" | PluginCategory;
+
 function PluginsSection() {
   const { settings } = useStore();
   const request = useChange();
+  const [filter, setFilter] = useState<CategoryFilter>("all");
 
   const inUse = (def: PluginDef) =>
     settings.shops.filter((s) => effectivePlugin(settings, s.id, def.id).status === "on").length;
+  const groups = CATEGORY_GROUPS.filter((g) => filter === "all" || g.category === filter);
+  const countOf = (c: PluginCategory) => PLUGINS.filter((p) => p.category === c).length;
 
   return (
     <Section
       id="plugins"
       title="Plugins"
-      description="Choose which plugins shops in this workspace may use, and what a shop gets when it uses the workspace default."
+      description="Choose which plugins shops in this workspace may use, and what a shop gets when it uses the workspace default. Plugins that aren't released yet can be switched on now; they start when they're released."
     >
-      <Panel className="overflow-x-auto">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="pl-5">Plugin</TableHead>
-              <TableHead>Allowed in workspace</TableHead>
-              <TableHead>Default for shops</TableHead>
-              <TableHead className="pr-5 text-right">Running in</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {PLUGINS.map((def) => {
-              const s = settings.workspace.plugins[def.id];
-              return (
-                <TableRow key={def.id}>
-                  <TableCell className="py-3 pl-5 whitespace-normal">
-                    <div className="font-medium text-ink">{def.name}</div>
-                    <div className="max-w-[46ch] text-xs text-ink-2">
-                      {CATEGORY_LABEL[def.category]}. {def.summary}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-2.5">
-                      <Switch
-                        id={`allow-${def.id}`}
-                        checked={s.allowed}
-                        aria-label={`Allow ${def.name}`}
-                        onCheckedChange={(allowed) =>
-                          request({
-                            action: { type: "workspace/setPluginAllowed", pluginId: def.id, allowed },
-                            title: allowed ? `Allow ${def.name}?` : `Stop allowing ${def.name}?`,
-                            confirmLabel: allowed ? "Allow" : "Disallow plugin",
-                            done: allowed ? `${def.name} allowed` : `${def.name} disallowed`,
-                            description: allowed
-                              ? undefined
-                              : "No shop can use it while it's disallowed, whatever the shop chose. Shop choices are kept for when you allow it again.",
-                          })
-                        }
-                      />
-                      <label htmlFor={`allow-${def.id}`} className="text-ink-2">
-                        {s.allowed ? "Allowed" : "Not allowed"}
-                      </label>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-2.5">
-                      <Switch
-                        id={`default-${def.id}`}
-                        checked={s.defaultOn}
-                        disabled={!s.allowed}
-                        aria-label={`${def.name} on by default`}
-                        onCheckedChange={(defaultOn) =>
-                          request({
-                            action: { type: "workspace/setPluginDefault", pluginId: def.id, defaultOn },
-                            title: `Turn ${def.name} ${defaultOn ? "on" : "off"} by default?`,
-                            confirmLabel: defaultOn ? "Turn on by default" : "Turn off by default",
-                            done: `${def.name} is now ${defaultOn ? "on" : "off"} by default`,
-                            description: "This applies to shops set to 'Use workspace default'.",
-                          })
-                        }
-                      />
-                      <label htmlFor={`default-${def.id}`} className="text-ink-2">
-                        {s.defaultOn ? "On" : "Off"}
-                      </label>
-                    </div>
-                  </TableCell>
-                  <TableCell className="tabular pr-5 text-right text-ink-2">
-                    {inUse(def)} of {settings.shops.length} shops
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </Panel>
+      <Segmented
+        label="Plugin type"
+        value={filter}
+        onChange={setFilter}
+        options={[
+          { value: "all", label: `All (${PLUGINS.length})` },
+          ...CATEGORY_GROUPS.map((g) => ({ value: g.category, label: `${g.title} (${countOf(g.category)})` })),
+        ]}
+      />
+      <div className="mt-4 space-y-6">
+        {groups.map((g) => (
+          <div key={g.category}>
+            <h3 className="font-medium text-ink">{g.title}</h3>
+            <p className="mb-2 text-ink-2">{g.description}</p>
+            <Panel className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="pl-5">Plugin</TableHead>
+                    <TableHead>Allowed in workspace</TableHead>
+                    <TableHead>Default for shops</TableHead>
+                    <TableHead className="pr-5 text-right">Running in</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {PLUGINS.filter((def) => def.category === g.category).map((def) => {
+                    const s = settings.workspace.plugins[def.id];
+                    return (
+                      <TableRow key={def.id}>
+                        <TableCell className="py-3 pl-5 whitespace-normal">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-medium text-ink">{def.name}</span>
+                            <StagePill stage={def.stage} />
+                          </div>
+                          <div className="max-w-[52ch] text-xs text-ink-2">
+                            {def.summary}
+                            {def.markets && <> Sells in {def.markets}.</>}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2.5">
+                            <Switch
+                              id={`allow-${def.id}`}
+                              checked={s.allowed}
+                              aria-label={`Allow ${def.name}`}
+                              onCheckedChange={(allowed) =>
+                                request({
+                                  action: { type: "workspace/setPluginAllowed", pluginId: def.id, allowed },
+                                  title: allowed ? `Allow ${def.name}?` : `Stop allowing ${def.name}?`,
+                                  confirmLabel: allowed ? "Allow" : "Disallow plugin",
+                                  done: allowed ? `${def.name} allowed` : `${def.name} disallowed`,
+                                  description: allowed
+                                    ? undefined
+                                    : "No shop can use it while it's disallowed, whatever the shop chose. Shop choices are kept for when you allow it again.",
+                                })
+                              }
+                            />
+                            <label htmlFor={`allow-${def.id}`} className="text-ink-2 whitespace-nowrap">
+                              {s.allowed ? "Allowed" : "Not allowed"}
+                            </label>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2.5">
+                            <Switch
+                              id={`default-${def.id}`}
+                              checked={s.defaultOn}
+                              disabled={!s.allowed}
+                              aria-label={`${def.name} on by default`}
+                              onCheckedChange={(defaultOn) =>
+                                request({
+                                  action: { type: "workspace/setPluginDefault", pluginId: def.id, defaultOn },
+                                  title: `Turn ${def.name} ${defaultOn ? "on" : "off"} by default?`,
+                                  confirmLabel: defaultOn ? "Turn on by default" : "Turn off by default",
+                                  done: `${def.name} is now ${defaultOn ? "on" : "off"} by default`,
+                                  description: "This applies to shops set to 'Use workspace default'.",
+                                })
+                              }
+                            />
+                            <label htmlFor={`default-${def.id}`} className="text-ink-2">
+                              {s.defaultOn ? "On" : "Off"}
+                            </label>
+                          </div>
+                        </TableCell>
+                        <TableCell className="tabular pr-5 text-right whitespace-nowrap text-ink-2">
+                          {inUse(def)} of {settings.shops.length} shops
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </Panel>
+          </div>
+        ))}
+      </div>
     </Section>
   );
 }
@@ -239,6 +269,12 @@ const CONNECTION_LABEL = { connected: "Connected", missing: "Not connected", exp
 function ShopSettings({ shop }: { shop: Shop }) {
   const { settings } = useStore();
   const request = useChange();
+  const [showAll, setShowAll] = useState(false);
+  // Plugins the shop runs or has a choice for come first; the rest wait behind "Show all plugins".
+  const isUsed = (def: PluginDef) =>
+    (shop.plugins[def.id] ?? "default") !== "default" || effectivePlugin(settings, shop.id, def.id).status !== "off";
+  const used = PLUGINS.filter(isUsed);
+  const rest = PLUGINS.filter((def) => !isUsed(def));
 
   const choose = (def: PluginDef, choice: ShopPluginChoice) =>
     request({
@@ -252,7 +288,9 @@ function ShopSettings({ shop }: { shop: Shop }) {
       description:
         def.id === "janus" && choice !== "on"
           ? "Janus stops suggesting and drafting in this shop. Manual mapping and approved feed schedules keep running."
-          : undefined,
+          : def.stage !== "available" && choice === "on"
+            ? `${def.name} isn't released yet. It shows as waiting, and starts for this shop when it's released.`
+            : undefined,
     });
 
   return (
@@ -293,40 +331,80 @@ function ShopSettings({ shop }: { shop: Shop }) {
       </div>
 
       <ul className="divide-y divide-line">
-        {PLUGINS.map((def) => {
-          const ws = settings.workspace.plugins[def.id];
-          const choice = shop.plugins[def.id] ?? "default";
-          const conn = def.connection ? (shop.connections[def.id] ?? "missing") : null;
-          const selectId = `plugin-${shop.id}-${def.id}`;
-          return (
-            <li key={def.id} className="grid gap-3 px-5 py-3.5 md:grid-cols-[minmax(0,1fr)_15rem_minmax(0,1fr)] md:items-center">
-              <div className="min-w-0">
-                <label htmlFor={selectId} className="font-medium text-ink">
-                  {def.name}
-                </label>
-                <p className="text-xs text-ink-2">
-                  {CATEGORY_LABEL[def.category]}
-                  {conn && <>, {CONNECTION_LABEL[conn].toLowerCase()}</>}
-                </p>
-              </div>
-              <Select value={choice} disabled={!ws.allowed} onValueChange={(v) => choose(def, v as ShopPluginChoice)}>
-                <SelectTrigger id={selectId} className="w-full bg-surface">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="default">
-                    Use workspace default <span className="text-ink-2">({ws.defaultOn ? "on" : "off"})</span>
-                  </SelectItem>
-                  <SelectItem value="on">On</SelectItem>
-                  <SelectItem value="off">Off</SelectItem>
-                </SelectContent>
-              </Select>
-              <EffectiveState effective={effectivePlugin(settings, shop.id, def.id)} kind="plugin" className="md:justify-end" />
-            </li>
-          );
-        })}
+        {used.map((def) => (
+          <ShopPluginRow key={def.id} shop={shop} def={def} onChoose={choose} />
+        ))}
       </ul>
+      <Collapsible open={showAll} onOpenChange={setShowAll} className="border-t border-line">
+        <CollapsibleTrigger asChild>
+          <Button variant="ghost" size="sm" className="mx-3 my-2 text-ink-2">
+            <ChevronDown className={cn("transition-transform", showAll && "rotate-180")} />
+            {showAll ? "Hide other plugins" : `Show all plugins (${rest.length} more)`}
+          </Button>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          {CATEGORY_GROUPS.map((g) => {
+            const defs = rest.filter((d) => d.category === g.category);
+            if (!defs.length) return null;
+            return (
+              <div key={g.category} className="border-t border-line">
+                <h4 className="bg-paper px-5 py-2 text-xs font-medium text-ink-2">{g.title}</h4>
+                <ul className="divide-y divide-line">
+                  {defs.map((def) => (
+                    <ShopPluginRow key={def.id} shop={shop} def={def} onChoose={choose} />
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+        </CollapsibleContent>
+      </Collapsible>
     </Panel>
+  );
+}
+
+function ShopPluginRow({
+  shop,
+  def,
+  onChoose,
+}: {
+  shop: Shop;
+  def: PluginDef;
+  onChoose: (def: PluginDef, choice: ShopPluginChoice) => void;
+}) {
+  const { settings } = useStore();
+  const ws = settings.workspace.plugins[def.id];
+  const choice = shop.plugins[def.id] ?? "default";
+  const conn = def.connection && def.stage === "available" ? (shop.connections[def.id] ?? "missing") : null;
+  const selectId = `plugin-${shop.id}-${def.id}`;
+  return (
+    <li className="grid gap-3 px-5 py-3.5 md:grid-cols-[minmax(0,1fr)_15rem_minmax(0,1fr)] md:items-center">
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <label htmlFor={selectId} className="font-medium text-ink">
+            {def.name}
+          </label>
+          <StagePill stage={def.stage} />
+        </div>
+        <p className="text-xs text-ink-2">
+          {CATEGORY_LABEL[def.category]}
+          {conn && <>, {CONNECTION_LABEL[conn].toLowerCase()}</>}
+        </p>
+      </div>
+      <Select value={choice} disabled={!ws.allowed} onValueChange={(v) => onChoose(def, v as ShopPluginChoice)}>
+        <SelectTrigger id={selectId} className="w-full bg-surface">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="default">
+            Use workspace default <span className="text-ink-2">({ws.defaultOn ? "on" : "off"})</span>
+          </SelectItem>
+          <SelectItem value="on">On</SelectItem>
+          <SelectItem value="off">Off</SelectItem>
+        </SelectContent>
+      </Select>
+      <EffectiveState effective={effectivePlugin(settings, shop.id, def.id)} kind="plugin" className="md:justify-end" />
+    </li>
   );
 }
 

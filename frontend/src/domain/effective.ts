@@ -22,6 +22,7 @@ export const REASONS = {
   offForShop: "Turned off for this shop",
   onByDefault: "On by workspace default",
   onForShop: "Turned on for this shop",
+  notReleased: "Coming in a later release",
 } as const;
 
 export function workspaceState(ws: Workspace): Effective {
@@ -55,14 +56,17 @@ export function pluginState(ws: Workspace, shop: Shop, id: PluginId, seen: Plugi
   const parent = shopState(ws, shop);
   if (parent.status !== "on") return { status: "paused", reason: parent.reason };
 
-  // 4. Its own connection, if it needs one.
+  // 4. Plugins that aren't released yet wait, switched on, for their release.
+  if (def.stage !== "available") return { status: "waiting", reason: REASONS.notReleased };
+
+  // 5. Its own connection, if it needs one.
   if (def.connection) {
     const conn = shop.connections[id] ?? "missing";
     if (conn === "missing") return { status: "blocked", reason: `${def.connection.label} required` };
     if (conn === "expired") return { status: "blocked", reason: `${def.connection.label} expired` };
   }
 
-  // 5. Plugins it depends on, such as the source a destination reads from.
+  // 6. Plugins it depends on, such as the source a destination reads from.
   for (const dep of def.requires) {
     if (seen.includes(dep)) continue;
     const depState = pluginState(ws, shop, dep, [...seen, id]);

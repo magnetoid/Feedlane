@@ -41,6 +41,33 @@ function googleTemplate(p: string, idPrefix: string): Rule[] {
       when: { field: "edition", op: "is", value: "Ebook" },
     },
     { id: `${p}-cat`, origin: "template", kind: "fixed", attribute: "google_product_category", value: "Media > Books > Print Books" },
+    // Ad labels: campaigns split bids by edition, and by bestsellers and gift editions.
+    { id: `${p}-cl0`, origin: "template", kind: "field", attribute: "custom_label_0", from: "edition" },
+    {
+      id: `${p}-cl1-best`,
+      origin: "template",
+      kind: "fixed",
+      attribute: "custom_label_1",
+      value: "bestseller",
+      when: { field: "tags", op: "contains", value: "bestseller" },
+    },
+    {
+      id: `${p}-cl1-gift`,
+      origin: "template",
+      kind: "fixed",
+      attribute: "custom_label_1",
+      value: "gift",
+      when: { field: "title", op: "contains", value: "Gift Edition" },
+    },
+    // Ebooks sell for under $14, too little for a paid click: free listings only.
+    {
+      id: `${p}-xd-ebook`,
+      origin: "template",
+      kind: "fixed",
+      attribute: "excluded_destination",
+      value: "Shopping_ads",
+      when: { field: "edition", op: "is", value: "Ebook" },
+    },
   ];
 }
 
