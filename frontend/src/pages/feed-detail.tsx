@@ -4,6 +4,7 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { useChange } from "@/components/change-dialog";
 import { DELIVERY_LABEL, stoppedNote } from "@/components/feed-card";
+import { ChannelTab } from "@/components/channel-results";
 import { FeedLane } from "@/components/feed-lane";
 import { IssueCard } from "@/components/issue-card";
 import { EmptyState, PageHeader, Panel } from "@/components/page";
@@ -33,9 +34,10 @@ import type { Feed } from "@/domain/types";
 import { num, timeAgo } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { buildFor, feedCounts, latestArtifact, useRuns } from "@/state/builds";
+import { useChannelResults } from "@/state/channel";
 import { useStore } from "@/state/store";
 
-const TABS = ["preview", "rules", "versions", "issues", "runs"] as const;
+const TABS = ["preview", "rules", "versions", "issues", "channel", "runs"] as const;
 type Tab = (typeof TABS)[number];
 
 export function FeedDetailPage() {
@@ -73,6 +75,8 @@ function FeedDetail({ feed }: { feed: Feed }) {
   const runs = allRuns.filter((r) => r.feedId === feed.id);
   const artifact = latestArtifact(feed, allRuns);
   const versions = rulesetHistory(rules, feed.id).length;
+  const channel = useChannelResults(feed);
+  const channelProblems = (channel.counts.disapproved ?? 0) + (channel.counts.rejected ?? 0);
 
   const togglePause = () =>
     request(
@@ -135,7 +139,7 @@ function FeedDetail({ feed }: { feed: Feed }) {
       </PageHeader>
 
       <Panel className="p-5">
-        <FeedLane feed={feed} counts={feedCounts(feed, build)} effective={eff} />
+        <FeedLane counts={feedCounts(feed, build)} channel={channel} effective={eff} />
         {eff.status !== "on" && (
           <p className="mt-4 rounded-md bg-paused-soft px-3 py-2 text-ink-2">
             <span className="font-medium text-ink">{eff.reason}.</span> {stoppedNote(feed)}
@@ -162,6 +166,15 @@ function FeedDetail({ feed }: { feed: Feed }) {
             </TabsTrigger>
             <TabsTrigger value="versions">Versions ({versions})</TabsTrigger>
             <TabsTrigger value="issues">Issues ({build.issues.length})</TabsTrigger>
+            <TabsTrigger value="channel">
+              {channel.channel === "google" ? "Google results" : "Walmart results"}
+              {channelProblems > 0 && (
+                <span className="tabular rounded bg-error-soft px-1.5 text-[0.7rem] font-medium text-error">
+                  {channelProblems}
+                  <span className="sr-only"> {channel.channel === "google" ? "disapproved" : "rejected"}</span>
+                </span>
+              )}
+            </TabsTrigger>
             <TabsTrigger value="runs">Runs ({runs.length})</TabsTrigger>
           </TabsList>
         </div>
@@ -182,6 +195,9 @@ function FeedDetail({ feed }: { feed: Feed }) {
               <IssueCard key={group.code} group={group} feed={feed} build={build} showFeed={false} />
             ))
           )}
+        </TabsContent>
+        <TabsContent value="channel" className="mt-4">
+          <ChannelTab feed={feed} />
         </TabsContent>
         <TabsContent value="runs" className="mt-4">
           {runs.length === 0 ? (

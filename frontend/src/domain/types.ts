@@ -68,7 +68,7 @@ export interface FeedCounts {
   valid: number;
   /** Valid offers that still carry a warning. */
   warnings: number;
-  /** Accepted by the destination, where Feedlane can verify it. */
+  /** Served in the hosted file, or sent to the channel's API. What the channel then accepted is in its results. */
   published: number;
 }
 
@@ -84,8 +84,6 @@ export interface Feed {
   version: number;
   lastGeneratedAt: string;
   lastFetchedAt?: string;
-  /** Offers the destination is still processing, for API destinations. */
-  processing?: number;
 }
 
 export type Severity = "error" | "warning";

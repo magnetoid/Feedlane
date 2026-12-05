@@ -16,6 +16,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { effectiveShop, workspaceState } from "@/domain/effective";
 import { usePublishedBuilds } from "@/state/builds";
+import { useChannelResultsMap } from "@/state/channel";
 import { useScoped, useStore } from "@/state/store";
 import { Logo } from "./logo";
 import { StatusPill } from "./status";
@@ -35,7 +36,10 @@ export function AppSidebar() {
   const builds = usePublishedBuilds(feeds);
   const { pathname } = useLocation();
   const ws = workspaceState(settings.workspace);
-  const errorCount = feeds.flatMap((f) => builds.get(f.id)!.issues).filter((i) => i.severity === "error").length;
+  const channel = useChannelResultsMap(feeds);
+  const errorCount =
+    feeds.flatMap((f) => builds.get(f.id)!.issues).filter((i) => i.severity === "error").length +
+    feeds.flatMap((f) => channel.get(f.id)!.groups).filter((g) => g.type.severity === "error").length;
   const waiting = rules.rulesets.filter((r) => r.status === "pending" && feedIds.has(r.feedId)).length;
 
   const isActive = (to: string, end?: boolean) => (end ? pathname === to : pathname.startsWith(to));

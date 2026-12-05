@@ -1,26 +1,45 @@
 import { Link } from "react-router";
+import { channelAnchor } from "@/components/channel-results";
 import { FeedCard } from "@/components/feed-card";
 import { EmptyState, PageHeader, Panel, Section } from "@/components/page";
 import { RunPill, SeverityPill } from "@/components/status";
 import { effectiveFeed } from "@/domain/effective";
 import { plural, timeAgo } from "@/lib/format";
 import { usePublishedBuilds, useRuns } from "@/state/builds";
+import { useChannelResultsMap } from "@/state/channel";
 import { useScoped, useStore } from "@/state/store";
 
 export function OverviewPage() {
   const { settings } = useStore();
   const { shops, feeds, feedIds, scope } = useScoped();
   const builds = usePublishedBuilds(feeds);
+  const channel = useChannelResultsMap(feeds);
 
   const live = feeds.filter((f) => effectiveFeed(settings, f.id).status === "on").length;
   const lastSync = shops.map((s) => s.lastSyncedAt).sort().at(-1);
+  // Feedlane's own findings and what the channels reported, worst first.
   const issues = feeds
-    .flatMap((feed) => builds.get(feed.id)!.issues.map((group) => ({ group, feed })))
-    .sort(
-      (a, b) =>
-        Number(b.group.severity === "error") - Number(a.group.severity === "error") ||
-        b.group.offerKeys.length - a.group.offerKeys.length,
-    );
+    .flatMap((feed) => [
+      ...builds.get(feed.id)!.issues.map((g) => ({
+        key: `${feed.id}-${g.code}`,
+        anchor: `${feed.id}-${g.code}`.replace(/[^a-z0-9-]/gi, "-"),
+        severity: g.severity,
+        title: g.title,
+        size: g.offerKeys.length,
+        reporter: undefined as string | undefined,
+        feed,
+      })),
+      ...channel.get(feed.id)!.groups.map((g) => ({
+        key: `${feed.id}-channel-${g.code}`,
+        anchor: channelAnchor(feed.id, g.code),
+        severity: g.type.severity,
+        title: g.type.title,
+        size: g.offerKeys.length,
+        reporter: g.type.channel === "google" ? "Google" : "Walmart",
+        feed,
+      })),
+    ])
+    .sort((a, b) => Number(b.severity === "error") - Number(a.severity === "error") || b.size - a.size);
   const runs = useRuns()
     .filter((r) => feedIds.has(r.feedId))
     .slice(0, 5);
@@ -66,17 +85,18 @@ export function OverviewPage() {
               <p className="p-5 text-ink-2">Nothing needs attention.</p>
             ) : (
               <ul className="divide-y divide-line">
-                {issues.slice(0, 5).map(({ group, feed }) => (
-                  <li key={`${feed.id}-${group.code}`}>
+                {issues.slice(0, 5).map((issue) => (
+                  <li key={issue.key}>
                     <Link
-                      to={`/issues#${`${feed.id}-${group.code}`.replace(/[^a-z0-9-]/gi, "-")}`}
+                      to={`/issues#${issue.anchor}`}
                       className="flex items-start gap-3 px-5 py-3 transition-colors hover:bg-paper focus-visible:bg-paper focus-visible:outline-none"
                     >
-                      <SeverityPill severity={group.severity} />
+                      <SeverityPill severity={issue.severity} />
                       <span className="min-w-0">
-                        <span className="block font-medium text-ink">{group.title}</span>
+                        <span className="block font-medium text-ink">{issue.title}</span>
                         <span className="text-xs text-ink-2">
-                          {plural(group.offerKeys.length, "offer")} in {feed.name}
+                          {plural(issue.size, "offer")} in {issue.feed.name}
+                          {issue.reporter && `, reported by ${issue.reporter}`}
                         </span>
                       </span>
                     </Link>

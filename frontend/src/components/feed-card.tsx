@@ -4,6 +4,7 @@ import { openRuleset } from "@/domain/rulesets";
 import type { Feed } from "@/domain/types";
 import { timeAgo } from "@/lib/format";
 import { feedCounts, latestArtifact, usePublishedBuild, useRuns } from "@/state/builds";
+import { useChannelResults } from "@/state/channel";
 import { useStore } from "@/state/store";
 import { FeedLane } from "./feed-lane";
 import { Panel } from "./page";
@@ -27,6 +28,7 @@ export function FeedCard({ feed }: { feed: Feed }) {
   const build = usePublishedBuild(feed);
   const artifact = latestArtifact(feed, useRuns());
   const open = openRuleset(rules, feed.id);
+  const channel = useChannelResults(feed);
 
   return (
     <Panel className="p-5">
@@ -54,7 +56,7 @@ export function FeedCard({ feed }: { feed: Feed }) {
           </span>
         </div>
       </div>
-      <FeedLane feed={feed} counts={feedCounts(feed, build)} effective={eff} />
+      <FeedLane counts={feedCounts(feed, build)} channel={channel} effective={eff} />
       {eff.status !== "on" && (
         <p className="mt-4 rounded-md bg-paused-soft px-3 py-2 text-ink-2">
           <span className="font-medium text-ink">{eff.reason}.</span> {stoppedNote(feed)}

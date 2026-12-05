@@ -84,7 +84,6 @@ export function initialSettings(): SettingsState {
         schedule: "On change, reconciled hourly",
         version: 37,
         lastGeneratedAt: ago(12),
-        processing: 8,
       },
       {
         id: "feed-outlet-google",

@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { channelSummary } from "@/components/channel-results";
 import { DELIVERY_LABEL } from "@/components/feed-card";
 import { EmptyState, PageHeader, Panel } from "@/components/page";
 import { EffectiveState } from "@/components/status";
@@ -8,12 +9,14 @@ import { plugin } from "@/domain/plugins";
 import { openRuleset } from "@/domain/rulesets";
 import { num, timeAgo } from "@/lib/format";
 import { feedCounts, latestArtifact, usePublishedBuilds, useRuns } from "@/state/builds";
+import { useChannelResultsMap } from "@/state/channel";
 import { useScoped, useStore } from "@/state/store";
 
 export function FeedsPage() {
   const { settings, rules } = useStore();
   const { feeds } = useScoped();
   const builds = usePublishedBuilds(feeds);
+  const channel = useChannelResultsMap(feeds);
   const runs = useRuns();
 
   return (
@@ -34,6 +37,7 @@ export function FeedsPage() {
                 <TableHead className="text-right">Published</TableHead>
                 <TableHead className="text-right">Invalid</TableHead>
                 <TableHead className="text-right">With warnings</TableHead>
+                <TableHead>On the channel</TableHead>
                 <TableHead>Rules</TableHead>
                 <TableHead className="pr-5 text-right">Last generated</TableHead>
               </TableRow>
@@ -44,6 +48,7 @@ export function FeedsPage() {
                 const counts = feedCounts(feed, build);
                 const artifact = latestArtifact(feed, runs);
                 const open = openRuleset(rules, feed.id);
+                const onChannel = channelSummary(channel.get(feed.id)!);
                 return (
                   <TableRow key={feed.id}>
                     <TableCell className="py-3 pl-5">
@@ -66,6 +71,14 @@ export function FeedsPage() {
                     </TableCell>
                     <TableCell className={`tabular text-right ${build.counts.warnings ? "text-warn" : "text-ink-2"}`}>
                       {num(build.counts.warnings)}
+                    </TableCell>
+                    <TableCell>
+                      <Link to={`/feeds/${feed.id}?tab=channel`} className="tabular text-ink underline-offset-4 hover:underline">
+                        {onChannel.main}
+                      </Link>
+                      {onChannel.note && (
+                        <div className={`text-xs ${onChannel.bad ? "text-error" : "text-ink-2"}`}>{onChannel.note}</div>
+                      )}
                     </TableCell>
                     <TableCell>
                       {open ? (

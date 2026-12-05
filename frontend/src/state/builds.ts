@@ -32,11 +32,10 @@ export function usePublishedBuilds(feeds: Feed[]): Map<string, FeedBuild> {
   return new Map(feeds.map((f) => [f.id, buildFor(f, publishedRuleset(rules, f.id).rules)]));
 }
 
-/** Lane counts. API destinations publish only what they've accepted; hosted feeds serve every valid offer. */
-export function feedCounts(feed: Feed, build: FeedBuild): FeedCounts {
+/** Lane counts up to what Feedlane sends: every valid offer. What the channel accepted comes from its results. */
+export function feedCounts(_feed: Feed, build: FeedBuild): FeedCounts {
   const { source, eligible, valid, warnings } = build.counts;
-  const published = feed.delivery === "api" ? Math.max(0, valid - (feed.processing ?? 0)) : valid;
-  return { source, eligible, valid, warnings, published };
+  return { source, eligible, valid, warnings, published: valid };
 }
 
 /** Sample runs plus the ones rule approvals started, newest first. */

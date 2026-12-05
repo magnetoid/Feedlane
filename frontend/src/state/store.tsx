@@ -1,23 +1,28 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useState, type ReactNode } from "react";
+import { initialChannel } from "@/data/channel";
 import { initialRules } from "@/data/rulesets";
 import { initialSettings } from "@/data/sample";
+import { applyChannel, type ChannelAction, type ChannelState } from "@/domain/channel";
 import { applySettings, type SettingsAction } from "@/domain/reducer";
 import { applyRules as applyRulesAction, type RulesAction, type RulesState } from "@/domain/rulesets";
 import type { Feed, SettingsState, Shop } from "@/domain/types";
 
 /*
   Browser-side store standing in for the Django API. The settings switches, the rule
-  versions and approvals, and the change history persist in localStorage. Feed counts,
-  issues and offers are rebuilt from the sample catalog on each load.
+  versions and approvals, channel actions (imported exports, Walmart resubmissions) and
+  the change history persist in localStorage. Feed counts, issues and offers are rebuilt
+  from the sample catalog on each load.
 */
 
 const SETTINGS_KEY = "feedlane.settings.v1";
 const RULES_KEY = "feedlane.rules.v1";
+const CHANNEL_KEY = "feedlane.channel.v1";
 const SCOPE_KEY = "feedlane.scope.v1";
 export const ACTOR = "You";
 
 type SettingsMsg = { kind: "apply"; action: SettingsAction; at: string } | { kind: "reset" };
 type RulesMsg = { kind: "apply"; action: RulesAction; at: string } | { kind: "reset" };
+type ChannelMsg = { kind: "apply"; action: ChannelAction; at: string } | { kind: "reset" };
 
 function settingsReducer(state: SettingsState, msg: SettingsMsg): SettingsState {
   if (msg.kind === "reset") return initialSettings();
@@ -27,6 +32,11 @@ function settingsReducer(state: SettingsState, msg: SettingsMsg): SettingsState 
 function rulesReducer(state: RulesState, msg: RulesMsg): RulesState {
   if (msg.kind === "reset") return initialRules();
   return applyRulesAction(state, msg.action, { at: msg.at, actor: ACTOR });
+}
+
+function channelReducer(state: ChannelState, msg: ChannelMsg): ChannelState {
+  if (msg.kind === "reset") return initialChannel();
+  return applyChannel(state, msg.action, { at: msg.at, actor: ACTOR });
 }
 
 type SavedSettings = {
@@ -76,6 +86,16 @@ function loadRules(): RulesState {
   return initialRules();
 }
 
+function loadChannel(): ChannelState {
+  try {
+    const raw = localStorage.getItem(CHANNEL_KEY);
+    if (raw) return JSON.parse(raw) as ChannelState;
+  } catch {
+    // fall through to the sample state
+  }
+  return initialChannel();
+}
+
 interface Store {
   settings: SettingsState;
   apply: (action: SettingsAction) => void;
@@ -83,7 +103,9 @@ interface Store {
   preview: (action: SettingsAction) => SettingsState;
   rules: RulesState;
   applyRules: (action: RulesAction) => void;
-  /** Restore the sample settings and rules. */
+  channel: ChannelState;
+  applyChannel: (action: ChannelAction) => void;
+  /** Restore the sample settings, rules and channel state. */
   reset: () => void;
   /** "all" or a shop id; filters the dashboard to one shop. */
   scope: string;
@@ -95,6 +117,7 @@ const StoreContext = createContext<Store | null>(null);
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [settings, dispatchSettings] = useReducer(settingsReducer, undefined, loadSettings);
   const [rules, dispatchRules] = useReducer(rulesReducer, undefined, loadRules);
+  const [channel, dispatchChannel] = useReducer(channelReducer, undefined, loadChannel);
   const [scope, setScopeState] = useState<string>(() => localStorage.getItem(SCOPE_KEY) ?? "all");
 
   useEffect(() => {
@@ -104,6 +127,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     localStorage.setItem(RULES_KEY, JSON.stringify(rules));
   }, [rules]);
+
+  useEffect(() => {
+    localStorage.setItem(CHANNEL_KEY, JSON.stringify(channel));
+  }, [channel]);
 
   const setScope = useCallback((next: string) => {
     setScopeState(next);
@@ -117,14 +144,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       preview: (action) => applySettings(settings, action),
       rules,
       applyRules: (action) => dispatchRules({ kind: "apply", action, at: new Date().toISOString() }),
+      channel,
+      applyChannel: (action) => dispatchChannel({ kind: "apply", action, at: new Date().toISOString() }),
       reset: () => {
         dispatchSettings({ kind: "reset" });
         dispatchRules({ kind: "reset" });
+        dispatchChannel({ kind: "reset" });
       },
       scope: scope === "all" || settings.shops.some((s) => s.id === scope) ? scope : "all",
       setScope,
     }),
-    [settings, rules, scope, setScope],
+    [settings, rules, channel, scope, setScope],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

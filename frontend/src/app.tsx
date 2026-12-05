@@ -16,6 +16,7 @@ import { OverviewPage } from "@/pages/overview";
 import { RunsPage } from "@/pages/runs";
 import { SettingsPage } from "@/pages/settings";
 import { ShopsPage } from "@/pages/shops";
+import { useSubmissionNotices } from "@/state/channel";
 import { StoreProvider, useStore } from "@/state/store";
 
 function WorkspaceBanner() {
@@ -56,12 +57,13 @@ function WorkspaceBanner() {
 
 function Layout() {
   const { settings, scope } = useStore();
+  useSubmissionNotices();
   const scopeName = scope === "all" ? "All shops" : settings.shops.find((s) => s.id === scope)?.name;
 
   return (
     <SidebarProvider>
       <AppSidebar />
-      <SidebarInset className="bg-paper">
+      <SidebarInset className="min-w-0 bg-paper">
         <div className="sticky top-0 z-20 bg-paper/95 backdrop-blur supports-[backdrop-filter]:bg-paper/80">
           <div className="flex h-12 items-center gap-2 border-b border-line px-4 md:px-8">
             <SidebarTrigger className="-ml-1.5" />
