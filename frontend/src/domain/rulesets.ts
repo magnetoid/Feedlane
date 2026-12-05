@@ -51,7 +51,9 @@ export type RulesAction =
   | { type: "draft/submit"; feedId: string; note: string; catalogRevision: number }
   | { type: "draft/withdraw"; feedId: string }
   | { type: "draft/return"; feedId: string; comment: string }
-  | { type: "draft/approve"; feedId: string; feedVersion: number; offers: number };
+  | { type: "draft/approve"; feedId: string; feedVersion: number; offers: number }
+  /** A new feed's starting rules, approved as its first version. */
+  | { type: "ruleset/publishFirst"; feedId: string; rules: Rule[]; template: string; offers: number };
 
 export interface RulesMeta {
   at: string;
@@ -162,6 +164,38 @@ export function applyRules(state: RulesState, action: RulesAction, meta: RulesMe
         status: "draft",
         returned: { by: meta.actor, at: meta.at, comment: action.comment.trim() },
       });
+    }
+
+    case "ruleset/publishFirst": {
+      if (state.rulesets.some((r) => r.feedId === action.feedId)) return state;
+      const seq = state.seq + 1;
+      const ruleset: Ruleset = {
+        id: `rs-${seq}`,
+        feedId: action.feedId,
+        status: "published",
+        version: 1,
+        rules: action.rules,
+        author: meta.actor,
+        createdAt: meta.at,
+        updatedAt: meta.at,
+        note: `Starting rules from the ${action.template} template.`,
+        submittedBy: meta.actor,
+        submittedAt: meta.at,
+        approvedBy: meta.actor,
+        approvedAt: meta.at,
+      };
+      const run: Run = {
+        id: `run-r${seq}`,
+        feedId: action.feedId,
+        trigger: "Rule change",
+        startedAt: meta.at,
+        durationSec: 9,
+        status: "published",
+        version: 1,
+        offers: action.offers,
+        note: `Approved rules version 1: the ${action.template} template. The feed's first version.`,
+      };
+      return { seq, runs: [run, ...state.runs], rulesets: [...state.rulesets, ruleset] };
     }
 
     case "draft/approve": {

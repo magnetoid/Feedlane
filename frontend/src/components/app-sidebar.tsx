@@ -35,7 +35,7 @@ const NAV = [
 
 export function AppSidebar() {
   const { settings, rules, scope, setScope } = useStore();
-  const { feeds, feedIds } = useScoped();
+  const { shops, feeds, feedIds } = useScoped();
   const builds = usePublishedBuilds(feeds);
   const { pathname } = useLocation();
   const ws = workspaceState(settings.workspace);
@@ -44,7 +44,10 @@ export function AppSidebar() {
     feeds.flatMap((f) => builds.get(f.id)!.issues).filter((i) => i.severity === "error").length +
     feeds.flatMap((f) => channel.get(f.id)!.groups).filter((g) => g.type.severity === "error").length;
   const heldCount = useHeldRuns(feeds).length;
-  const waiting = rules.rulesets.filter((r) => r.status === "pending" && feedIds.has(r.feedId)).length;
+  // Submitted rule changes, and new feeds from shops being set up that wait for their starting rules.
+  const waiting =
+    rules.rulesets.filter((r) => r.status === "pending" && feedIds.has(r.feedId)).length +
+    shops.reduce((n, s) => n + (s.setup?.pendingFeeds.length ?? 0), 0);
 
   const isActive = (to: string, end?: boolean) => (end ? pathname === to : pathname.startsWith(to));
 

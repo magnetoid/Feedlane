@@ -1,8 +1,11 @@
+import { Plus } from "lucide-react";
 import { Link } from "react-router";
 import { PageHeader, Panel } from "@/components/page";
 import { EffectiveState } from "@/components/status";
+import { Button } from "@/components/ui/button";
 import { effectivePlugin, effectiveShop } from "@/domain/effective";
-import { PLUGINS } from "@/domain/plugins";
+import { plugin, PLUGINS } from "@/domain/plugins";
+import { setupProgress } from "@/domain/setup";
 import { num, plural, timeAgo } from "@/lib/format";
 import { useScoped, useStore } from "@/state/store";
 
@@ -15,19 +18,47 @@ export function ShopsPage() {
       <PageHeader
         title="Shops"
         description="Each shop has its own source connection, plugins and feeds. Change what runs where in Settings."
+        actions={
+          <Button asChild>
+            <Link to="/shops/new">
+              <Plus aria-hidden />
+              Add a shop
+            </Link>
+          </Button>
+        }
       />
       <div className="grid gap-4 lg:grid-cols-2">
         {shops.map((shop) => {
           const feeds = settings.feeds.filter((f) => f.shopId === shop.id);
+          const setup = setupProgress(settings, shop);
           return (
             <Panel key={shop.id} className="flex flex-col">
               <div className="flex items-start justify-between gap-3 border-b border-line p-5">
                 <div className="min-w-0">
                   <h2 className="text-base font-semibold text-ink">{shop.name}</h2>
-                  <p className="text-ink-2">{shop.domain}</p>
+                  <p className="text-ink-2">
+                    {shop.domain}, on {plugin(shop.platform ?? "woocommerce").name}
+                  </p>
                 </div>
                 <EffectiveState effective={effectiveShop(settings, shop.id)} kind="shop" className="justify-end" />
               </div>
+
+              {setup && !setup.complete && (
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-info-soft px-5 py-3">
+                  <p className="text-ink">
+                    <span className="font-medium">Setting up:</span>{" "}
+                    <span className="tabular">
+                      {setup.done} of {setup.total}
+                    </span>{" "}
+                    steps done.
+                    {setup.sections.some((sec) => sec.steps.some((st) => st.kind === "approve" && st.state === "todo")) &&
+                      " Feeds start once their rules are approved."}
+                  </p>
+                  <Button size="sm" asChild>
+                    <Link to={`/shops/${shop.id}/setup`}>Continue setup</Link>
+                  </Button>
+                </div>
+              )}
 
               <dl className="grid grid-cols-2 gap-x-6 gap-y-3 border-b border-line p-5 sm:grid-cols-3">
                 <Fact label="Catalog" value={`${num(shop.products)} products`} sub={`${num(shop.variants)} variants`} />

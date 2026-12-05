@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { googleExport, sampleSubmissions, walmartSnapshot } from "@/data/channel";
+import { googleExport, hasSampleExport, sampleSubmissions, walmartSnapshotFor } from "@/data/channel";
 import {
+  googleNotFetched,
   googleResults,
   submissionDone,
   walmartResults,
@@ -25,11 +26,12 @@ export function channelResultsFor(feed: Feed, rules: RulesState, channel: Channe
   const build = buildFor(feed, publishedRuleset(rules, feed.id).rules);
   if (feed.destination === "google-merchant") {
     const imported = channel.imports[feed.id];
+    if (!imported || !hasSampleExport(feed.id)) return googleNotFetched(build, feed.lastGeneratedAt);
     return googleResults(build, googleExport(feed.id, imported.exportId), imported);
   }
   return walmartResults(
     build,
-    walmartSnapshot(),
+    walmartSnapshotFor(feed),
     channel.submissions.filter((s) => s.feedId === feed.id),
     now,
   );

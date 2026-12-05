@@ -4,7 +4,9 @@ import { FeedCard } from "@/components/feed-card";
 import { holdSummary } from "@/components/held-run";
 import { EmptyState, PageHeader, Panel, Section } from "@/components/page";
 import { RunPill, SeverityPill } from "@/components/status";
+import { Button } from "@/components/ui/button";
 import { effectiveFeed } from "@/domain/effective";
+import { shopsInSetup } from "@/domain/setup";
 import { plural, timeAgo } from "@/lib/format";
 import { usePublishedBuilds, useRuns } from "@/state/builds";
 import { useChannelResultsMap } from "@/state/channel";
@@ -19,6 +21,7 @@ export function OverviewPage() {
   const held = useHeldRuns(feeds);
 
   const live = feeds.filter((f) => effectiveFeed(settings, f.id).status === "on").length;
+  const inSetup = shopsInSetup(settings).filter(({ shop }) => shops.includes(shop));
   const lastSync = shops.map((s) => s.lastSyncedAt).sort().at(-1);
   // Feedlane's own findings and what the channels reported, worst first.
   const issues = feeds
@@ -60,14 +63,43 @@ export function OverviewPage() {
         }
       />
 
+      {inSetup.length > 0 && (
+        <div className="mb-4 space-y-2">
+          {inSetup.map(({ shop, progress }) => (
+            <Panel key={shop.id} className="flex flex-wrap items-center justify-between gap-3 bg-info-soft px-5 py-3">
+              <p className="text-ink">
+                <span className="font-medium">{shop.name} is still being set up.</span>{" "}
+                <span className="tabular">
+                  {progress.done} of {progress.total}
+                </span>{" "}
+                steps done; its feeds start once their rules are approved.
+              </p>
+              <Button size="sm" asChild>
+                <Link to={`/shops/${shop.id}/setup`}>Continue setup</Link>
+              </Button>
+            </Panel>
+          ))}
+        </div>
+      )}
+
       <div className="space-y-4">
         {feeds.length === 0 ? (
-          <EmptyState title="No feeds in this shop yet">
-            Turn on a destination for the shop in{" "}
-            <Link to="/settings" className="text-brand hover:underline">
-              Settings
-            </Link>
-            , then set up its feed.
+          <EmptyState title={shops.length === 0 ? "No shops yet" : "No feeds in this shop yet"}>
+            {shops.length === 0 ? (
+              <Link to="/shops/new" className="text-brand hover:underline">
+                Add your first shop
+              </Link>
+            ) : inSetup.length > 0 ? (
+              "Approve the starting rules on the setup page to publish the first feed."
+            ) : (
+              <>
+                Turn on a destination for the shop in{" "}
+                <Link to="/settings" className="text-brand hover:underline">
+                  Settings
+                </Link>
+                , then set up its feed.
+              </>
+            )}
           </EmptyState>
         ) : (
           feeds.map((feed) => <FeedCard key={feed.id} feed={feed} />)

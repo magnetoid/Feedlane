@@ -14,9 +14,10 @@ const who = (name?: string) => (name === ACTOR ? "you" : name);
 
 export function ApprovalsPage() {
   const { rules } = useStore();
-  const { feeds, feedIds } = useScoped();
+  const { shops, feeds, feedIds } = useScoped();
   const feedOf = (rs: Ruleset) => feeds.find((f) => f.id === rs.feedId)!;
   const inScope = rules.rulesets.filter((r) => feedIds.has(r.feedId));
+  const newFeeds = shops.flatMap((shop) => (shop.setup?.pendingFeeds ?? []).map((feed) => ({ shop, feed })));
 
   const pending = inScope
     .filter((r) => r.status === "pending")
@@ -35,6 +36,29 @@ export function ApprovalsPage() {
       />
 
       <div className="space-y-10">
+        {newFeeds.length > 0 && (
+          <Section
+            title={`New feeds waiting for their starting rules (${newFeeds.length})`}
+            description="Feeds from shops being set up. Each publishes its first version once its starting rules are approved."
+          >
+            <Panel>
+              <ul className="divide-y divide-line">
+                {newFeeds.map(({ shop, feed }) => (
+                  <li key={feed.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+                    <div className="min-w-0">
+                      <p className="font-medium text-ink">{feed.name}</p>
+                      <p className="text-ink-2">Starts from the channel's template. Added {timeAgo(shop.addedAt!)}.</p>
+                    </div>
+                    <Button size="sm" variant="outline" asChild>
+                      <Link to={`/shops/${shop.id}/setup`}>Review on the setup page</Link>
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          </Section>
+        )}
+
         <Section title={`Waiting for approval (${pending.length})`} description="Oldest first.">
           {pending.length === 0 ? (
             <EmptyState title="Nothing is waiting for approval">

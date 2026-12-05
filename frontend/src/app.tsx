@@ -8,6 +8,7 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/s
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { workspaceState } from "@/domain/effective";
+import { AddShopPage } from "@/pages/add-shop";
 import { AdvertisingPage } from "@/pages/advertising";
 import { ApprovalsPage } from "@/pages/approvals";
 import { FeedDetailPage } from "@/pages/feed-detail";
@@ -17,6 +18,7 @@ import { OverviewPage } from "@/pages/overview";
 import { ProductsPage } from "@/pages/products";
 import { RunsPage } from "@/pages/runs";
 import { SettingsPage } from "@/pages/settings";
+import { ShopSetupPage } from "@/pages/shop-setup";
 import { ShopsPage } from "@/pages/shops";
 import { useSubmissionNotices } from "@/state/channel";
 import { StoreProvider, useStore } from "@/state/store";
@@ -103,6 +105,8 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <OverviewPage /> },
       { path: "shops", element: <ShopsPage /> },
+      { path: "shops/new", element: <AddShopPage /> },
+      { path: "shops/:shopId/setup", element: <ShopSetupPage /> },
       { path: "feeds", element: <FeedsPage /> },
       { path: "feeds/:feedId", element: <FeedDetailPage /> },
       { path: "products", element: <ProductsPage /> },

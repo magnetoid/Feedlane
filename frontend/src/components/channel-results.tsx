@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { FETCHES, googleExport, NEWER_EXPORT } from "@/data/channel";
+import { FETCHES, googleExport, hasSampleExport, NEWER_EXPORT } from "@/data/channel";
 import {
   googleResults,
   SUBMISSION_KIND,
@@ -350,6 +350,25 @@ function GoogleTab({ feed }: { feed: Feed }) {
   const results = useChannelResults(feed);
   const imported = channel.imports[feed.id];
 
+  if (!imported || !hasSampleExport(feed.id))
+    return (
+      <div className="space-y-8">
+        <Panel className="p-5">
+          <p className="max-w-[70ch] text-ink">
+            Google hasn't reported on this feed yet. All {num(results.sent)} offers in it show as pending until Merchant Center
+            fetches the feed URL and you import its issues export here.
+          </p>
+          <p className="mt-1 max-w-[70ch] text-xs text-ink-2">
+            Google fetches a new feed on the schedule you set when you add it, usually within a day.
+          </p>
+          <div className="mt-5">
+            <StatusBreakdown results={results} />
+          </div>
+        </Panel>
+        <FetchHistory feed={feed} />
+      </div>
+    );
+
   return (
     <div className="space-y-8">
       <Panel className="p-5">
@@ -414,35 +433,45 @@ function FetchHistory({ feed }: { feed: Feed }) {
           While the feed is paused, requests for the URL get an error (HTTP 503) and Google keeps the offers it already has.
         </p>
       )}
-      <Panel className="overflow-x-auto">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="pl-5">Requested</TableHead>
-              <TableHead className="text-right">Version</TableHead>
-              <TableHead>Response</TableHead>
-              <TableHead className="pr-5">Sent</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {fetches.map((f) => (
-              <TableRow key={f.at}>
-                <TableCell className="pl-5 text-ink-2" title={dateTime(f.at)}>
-                  {timeAgo(f.at)}
-                </TableCell>
-                <TableCell className="tabular text-right">{f.version}</TableCell>
-                <TableCell>{f.status === 200 ? "File sent (200)" : "Not modified (304)"}</TableCell>
-                <TableCell className="pr-5 text-ink-2">
-                  {f.status === 200
-                    ? `${num(f.offers)} offers, ${((f.offers * 1.9) / 1024).toFixed(1)} MB`
-                    : "Nothing; Google's copy was current"}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </Panel>
+      {fetches.length === 0 ? (
+        <EmptyState title="No requests yet">Google requests the URL once you add it in Merchant Center.</EmptyState>
+      ) : (
+        <FetchTable fetches={fetches} />
+      )}
     </Section>
+  );
+}
+
+function FetchTable({ fetches }: { fetches: (typeof FETCHES)[string] }) {
+  return (
+    <Panel className="overflow-x-auto">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="pl-5">Requested</TableHead>
+            <TableHead className="text-right">Version</TableHead>
+            <TableHead>Response</TableHead>
+            <TableHead className="pr-5">Sent</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {fetches.map((f) => (
+            <TableRow key={f.at}>
+              <TableCell className="pl-5 text-ink-2" title={dateTime(f.at)}>
+                {timeAgo(f.at)}
+              </TableCell>
+              <TableCell className="tabular text-right">{f.version}</TableCell>
+              <TableCell>{f.status === 200 ? "File sent (200)" : "Not modified (304)"}</TableCell>
+              <TableCell className="pr-5 text-ink-2">
+                {f.status === 200
+                  ? `${num(f.offers)} offers, ${((f.offers * 1.9) / 1024).toFixed(1)} MB`
+                  : "Nothing; Google's copy was current"}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </Panel>
   );
 }
 
@@ -473,7 +502,13 @@ function WalmartTab({ feed }: { feed: Feed }) {
 
       <Section title="What Walmart reported">
         {results.groups.length === 0 ? (
-          <EmptyState title="Every SKU Walmart has finished with was accepted" />
+          <EmptyState
+            title={
+              (results.counts.processing ?? 0) === results.sent
+                ? "Walmart hasn't finished with any SKU yet"
+                : "Every SKU Walmart has finished with was accepted"
+            }
+          />
         ) : (
           <div className="space-y-4">
             {results.groups.map((g) => (
@@ -511,52 +546,58 @@ function Submissions({ feed }: { feed: Feed }) {
       title="Submissions to Walmart"
       description="Each one is a Walmart feed. Feedlane keeps its ID and maps every item's result back to the shop variant."
     >
-      <Panel className="overflow-x-auto">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="pl-5">Submitted</TableHead>
-              <TableHead>What</TableHead>
-              <TableHead>Walmart feed ID</TableHead>
-              <TableHead className="text-right">SKUs</TableHead>
-              <TableHead>Result</TableHead>
-              <TableHead className="pr-5">Status</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {submissions.map((s) => {
-              const r = submissionResult(s, now);
-              return (
-                <TableRow key={s.id}>
-                  <TableCell className="pl-5 text-ink-2" title={dateTime(s.submittedAt)}>
-                    {timeAgo(s.submittedAt)}
-                  </TableCell>
-                  <TableCell>
-                    <span className="text-ink">
-                      {SUBMISSION_KIND[s.kind].label}
-                      {s.reason === "resubmit" && ", resubmitted"}
-                      {s.reason === "retry" && ", retry"}
-                    </span>
-                    <code className="block font-mono text-[0.7rem] text-ink-3">{SUBMISSION_KIND[s.kind].walmartType}</code>
-                  </TableCell>
-                  <TableCell>
-                    <code className="font-mono text-xs text-ink-2" title={s.walmartFeedId}>
-                      {s.walmartFeedId.slice(0, 8)}…{s.walmartFeedId.slice(-4)}
-                    </code>
-                  </TableCell>
-                  <TableCell className="tabular text-right">{num(s.items)}</TableCell>
-                  <TableCell className="text-ink-2">{r.text}</TableCell>
-                  <TableCell className="pr-5">
-                    <span className={cn("inline-flex h-6 items-center rounded-full px-2.5 text-xs font-medium whitespace-nowrap", r.tone)}>
-                      {r.status}
-                    </span>
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </Panel>
+      {submissions.length === 0 ? (
+        <EmptyState title="No submissions recorded yet">
+          Each one shows here with its Walmart feed ID once Walmart acknowledges it.
+        </EmptyState>
+      ) : (
+        <Panel className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="pl-5">Submitted</TableHead>
+                <TableHead>What</TableHead>
+                <TableHead>Walmart feed ID</TableHead>
+                <TableHead className="text-right">SKUs</TableHead>
+                <TableHead>Result</TableHead>
+                <TableHead className="pr-5">Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {submissions.map((s) => {
+                const r = submissionResult(s, now);
+                return (
+                  <TableRow key={s.id}>
+                    <TableCell className="pl-5 text-ink-2" title={dateTime(s.submittedAt)}>
+                      {timeAgo(s.submittedAt)}
+                    </TableCell>
+                    <TableCell>
+                      <span className="text-ink">
+                        {SUBMISSION_KIND[s.kind].label}
+                        {s.reason === "resubmit" && ", resubmitted"}
+                        {s.reason === "retry" && ", retry"}
+                      </span>
+                      <code className="block font-mono text-[0.7rem] text-ink-3">{SUBMISSION_KIND[s.kind].walmartType}</code>
+                    </TableCell>
+                    <TableCell>
+                      <code className="font-mono text-xs text-ink-2" title={s.walmartFeedId}>
+                        {s.walmartFeedId.slice(0, 8)}…{s.walmartFeedId.slice(-4)}
+                      </code>
+                    </TableCell>
+                    <TableCell className="tabular text-right">{num(s.items)}</TableCell>
+                    <TableCell className="text-ink-2">{r.text}</TableCell>
+                    <TableCell className="pr-5">
+                      <span className={cn("inline-flex h-6 items-center rounded-full px-2.5 text-xs font-medium whitespace-nowrap", r.tone)}>
+                        {r.status}
+                      </span>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </Panel>
+      )}
     </Section>
   );
 }

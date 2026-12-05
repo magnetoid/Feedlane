@@ -1,4 +1,5 @@
 import { checkDigit13, PRINT_EDITIONS, type SourceVariant } from "@/domain/catalog";
+import type { CatalogSpec } from "@/domain/types";
 
 /*
   A generated sample catalog, standing in for a WooCommerce import.
@@ -147,7 +148,7 @@ function longDescription(title: string, author: string, edition: string, collect
 }
 
 interface BookOptions {
-  shop: "ib" | "outlet";
+  shop: string;
   products: number;
   domain: string;
   skuPrefix: string;
@@ -356,10 +357,31 @@ function outlet(): SourceVariant[] {
   return [...books, ...giftCards];
 }
 
+/**
+ * A shop added in the dashboard: its stand-in catalog is books like the sample's, with a few
+ * gaps the first approval can show. Imports always produce the same catalog for the same spec.
+ */
+export function addedShopCatalog(domain: string, spec: CatalogSpec): SourceVariant[] {
+  const books = generateBooks({ shop: domain, products: spec.products, domain, skuPrefix: spec.skuPrefix, isbnOffset: spec.isbnOffset });
+  books.forEach((v, i) => {
+    if (i % 13 === 5) v.fields.brand = "";
+    if (i % 29 === 11 && PRINT_EDITIONS.has(v.fields.edition)) v.fields.gtin = "";
+    if (i % 31 === 7) v.fields.description = `${v.fields.title}. A classic novel.`;
+  });
+  return books;
+}
+
 const cache = new Map<string, SourceVariant[]>();
 const GENERATORS: Record<string, () => SourceVariant[]> = { "shop-ib": irvingBooks, "shop-outlet": outlet };
 
+/** Shops added in the dashboard tell the catalog how to stand in for their store. */
+export function registerCatalog(shopId: string, domain: string, spec: CatalogSpec) {
+  if (!GENERATORS[shopId]) GENERATORS[shopId] = () => addedShopCatalog(domain, spec);
+}
+
 export function catalogFor(shopId: string): SourceVariant[] {
-  if (!cache.has(shopId)) cache.set(shopId, GENERATORS[shopId]?.() ?? []);
+  const generate = GENERATORS[shopId];
+  if (!generate) return [];
+  if (!cache.has(shopId)) cache.set(shopId, generate());
   return cache.get(shopId)!;
 }

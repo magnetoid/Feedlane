@@ -1,5 +1,5 @@
 import { plugin } from "./plugins";
-import type { AuditEntry, PluginId, SettingsState, ShopPluginChoice } from "./types";
+import type { AuditEntry, PluginId, SettingsState, Shop, ShopPluginChoice } from "./types";
 
 /*
   Every switch in Settings is one of these actions. Applying one bumps the settings
@@ -11,7 +11,13 @@ export type SettingsAction =
   | { type: "workspace/setPluginDefault"; pluginId: PluginId; defaultOn: boolean }
   | { type: "shop/setPaused"; shopId: string; paused: boolean }
   | { type: "shop/setPlugin"; shopId: string; pluginId: PluginId; choice: ShopPluginChoice }
-  | { type: "feed/setPaused"; feedId: string; paused: boolean };
+  | { type: "feed/setPaused"; feedId: string; paused: boolean }
+  // Adding a shop
+  | { type: "shop/add"; shop: Shop }
+  | { type: "shop/connect"; shopId: string; pluginId: PluginId }
+  | { type: "setup/markDone"; shopId: string; stepId: string; label: string }
+  /** A feed from a shop's setup goes live once its first rules are approved. */
+  | { type: "feed/add"; feedId: string };
 
 export interface ActionMeta {
   at: string;
@@ -89,6 +95,36 @@ export function applySettings(state: SettingsState, action: SettingsAction, meta
       if (!feed || feed.paused === action.paused) return state;
       entry = { scope: feed.name, setting: "Feed", from: pausedLabel(feed.paused), to: pausedLabel(action.paused) };
       feed.paused = action.paused;
+      break;
+    }
+    case "shop/add": {
+      if (next.shops.some((s) => s.id === action.shop.id)) return state;
+      entry = { scope: action.shop.name, setting: "Shop", from: "Not added", to: "Added" };
+      next.shops.push(structuredClone(action.shop));
+      break;
+    }
+    case "shop/connect": {
+      const shop = next.shops.find((s) => s.id === action.shopId);
+      const label = plugin(action.pluginId).connection?.label;
+      if (!shop || !label || shop.connections[action.pluginId] === "connected") return state;
+      entry = { scope: shop.name, setting: label, from: "Not connected", to: "Connected" };
+      shop.connections[action.pluginId] = "connected";
+      break;
+    }
+    case "setup/markDone": {
+      const shop = next.shops.find((s) => s.id === action.shopId);
+      if (!shop?.setup || shop.setup.done[action.stepId]) return state;
+      entry = { scope: shop.name, setting: action.label, from: "To do", to: "Done" };
+      shop.setup.done[action.stepId] = { at: meta?.at ?? new Date().toISOString(), by: meta?.actor ?? "You" };
+      break;
+    }
+    case "feed/add": {
+      const shop = next.shops.find((s) => s.setup?.pendingFeeds.some((f) => f.id === action.feedId));
+      const feed = shop?.setup?.pendingFeeds.find((f) => f.id === action.feedId);
+      if (!shop?.setup || !feed || next.feeds.some((f) => f.id === feed.id)) return state;
+      entry = { scope: feed.name, setting: "Feed", from: "Setting up", to: "Active" };
+      shop.setup.pendingFeeds = shop.setup.pendingFeeds.filter((f) => f.id !== feed.id);
+      next.feeds.push({ ...feed, version: 1, lastGeneratedAt: meta?.at ?? new Date().toISOString() });
       break;
     }
   }

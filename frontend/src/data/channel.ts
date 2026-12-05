@@ -103,6 +103,11 @@ export function googleExport(feedId: string, exportId: string): GoogleExport {
   return e;
 }
 
+/** Whether the sample has Merchant Center exports for this feed. Feeds added here don't. */
+export function hasSampleExport(feedId: string): boolean {
+  return !!googleExports()[feedId];
+}
+
 /** The export a merchant would download next: the sample's newer one. */
 export const NEWER_EXPORT = "b";
 
@@ -182,6 +187,11 @@ function walmart() {
 
 export function walmartSnapshot(): WalmartSnapshot {
   return walmart().snapshot;
+}
+
+/** The last Walmart check for a feed. Feeds added here haven't been checked: their items show as processing. */
+export function walmartSnapshotFor(feed: { id: string; lastGeneratedAt: string }): WalmartSnapshot {
+  return feed.id === "feed-ib-walmart" ? walmartSnapshot() : { checkedAt: feed.lastGeneratedAt, items: {} };
 }
 
 /** The sample submissions, newest first. */

@@ -220,6 +220,11 @@ export function googleResults(build: FeedBuild, exp: GoogleExport, imported: Goo
   return summarize("google", items, imported.importedAt);
 }
 
+/** A Google feed with no issues export imported yet: everything sent waits on Google's first fetch. */
+export function googleNotFetched(build: FeedBuild, since: string): ChannelResults {
+  return summarize("google", sentKeys(build).map((key): ChannelItem => ({ key, status: "pending" })), since);
+}
+
 export function walmartResults(
   build: FeedBuild,
   snapshot: WalmartSnapshot,

@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useState, type ReactNode } from "react";
+import { registerCatalog } from "@/data/catalog";
 import { initialChannel } from "@/data/channel";
 import { initialRules } from "@/data/rulesets";
 import { initialSettings, RUNS } from "@/data/sample";
@@ -11,8 +12,8 @@ import type { Feed, Run, SettingsState, Shop } from "@/domain/types";
 /*
   Browser-side store standing in for the Django API. The settings switches, the rule
   versions and approvals, channel actions (imported exports, Walmart resubmissions),
-  decisions on held runs and the change history persist in localStorage. Feed counts,
-  issues and offers are rebuilt from the sample catalog on each load.
+  decisions on held runs, shops added here and the change history persist in localStorage.
+  Feed counts, issues and offers are rebuilt from the sample catalog on each load.
 */
 
 const SETTINGS_KEY = "feedlane.settings.v1";
@@ -53,17 +54,27 @@ type SavedSettings = {
   workspace: Pick<SettingsState["workspace"], "paused" | "plugins">;
   shops: Pick<Shop, "id" | "paused" | "plugins">[];
   feeds: Pick<Feed, "id" | "paused">[];
+  /** Shops added in the dashboard, and their feeds, saved whole. */
+  added?: { shops: Shop[]; feeds: Feed[] };
   audit: SettingsState["audit"];
 };
 
 function toSaved(s: SettingsState): SavedSettings {
+  const added = s.shops.filter((shop) => shop.addedAt);
+  const addedIds = new Set(added.map((shop) => shop.id));
   return {
     revision: s.revision,
     workspace: { paused: s.workspace.paused, plugins: s.workspace.plugins },
-    shops: s.shops.map(({ id, paused, plugins }) => ({ id, paused, plugins })),
-    feeds: s.feeds.map(({ id, paused }) => ({ id, paused })),
+    shops: s.shops.filter((shop) => !shop.addedAt).map(({ id, paused, plugins }) => ({ id, paused, plugins })),
+    feeds: s.feeds.filter((f) => !addedIds.has(f.shopId)).map(({ id, paused }) => ({ id, paused })),
+    added: { shops: added, feeds: s.feeds.filter((f) => addedIds.has(f.shopId)) },
     audit: s.audit,
   };
+}
+
+/** Shops added here generate their stand-in catalog from the spec they were imported with. */
+function registerAddedShops(shops: Shop[]) {
+  for (const shop of shops) if (shop.catalog) registerCatalog(shop.id, shop.domain, shop.catalog);
 }
 
 function loadSettings(): SettingsState {
@@ -82,15 +93,21 @@ function loadSettings(): SettingsState {
         ...saved.workspace,
         plugins: { ...fresh.workspace.plugins, ...saved.workspace?.plugins },
       },
-      shops: fresh.shops.map((shop) => {
-        const own = saved.shops.find((s) => s.id === shop.id);
-        return {
-          ...shop,
-          ...own,
-          plugins: { ...shop.plugins, ...own?.plugins },
-        };
-      }),
-      feeds: fresh.feeds.map((feed) => ({ ...feed, ...saved.feeds.find((f) => f.id === feed.id) })),
+      shops: [
+        ...fresh.shops.map((shop) => {
+          const own = saved.shops.find((s) => s.id === shop.id);
+          return {
+            ...shop,
+            ...own,
+            plugins: { ...shop.plugins, ...own?.plugins },
+          };
+        }),
+        ...(saved.added?.shops ?? []),
+      ],
+      feeds: [
+        ...fresh.feeds.map((feed) => ({ ...feed, ...saved.feeds.find((f) => f.id === feed.id) })),
+        ...(saved.added?.feeds ?? []),
+      ],
     };
   } catch {
     return fresh;
@@ -178,6 +195,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(RUNS_KEY, JSON.stringify(runsState));
   }, [runsState]);
 
+  registerAddedShops(settings.shops);
   const runs = useMemo(() => mergeRuns(rules, runsState), [rules, runsState]);
   // Each feed builds from the import its latest published version came from.
   const shown = useMemo<SettingsState>(

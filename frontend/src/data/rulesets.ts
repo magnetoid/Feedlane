@@ -1,5 +1,6 @@
 import type { NewRule, Rule } from "@/domain/rules";
 import type { RulesState } from "@/domain/rulesets";
+import type { PluginId } from "@/domain/types";
 import type { IssueCode } from "@/domain/rules";
 import { ago } from "./sample";
 
@@ -81,6 +82,12 @@ const walmartTemplate: Rule[] = [
   { id: "wm-qty", origin: "template", kind: "field", attribute: "quantity", from: "stockQuantity" },
   { id: "wm-node", origin: "template", kind: "fixed", attribute: "shipNode", value: "Main warehouse" },
 ];
+
+/** The rules a new feed starts from, and the template's name. */
+export function templateFor(destination: PluginId, prefix: string): { name: string; rules: Rule[] } {
+  if (destination === "walmart-us") return { name: "Walmart books", rules: walmartTemplate };
+  return { name: "Google books", rules: googleTemplate(prefix, prefix) };
+}
 
 const exclude = (id: string, category: string, label: string): Rule => ({
   id,

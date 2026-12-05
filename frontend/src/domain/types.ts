@@ -8,11 +8,23 @@
 */
 
 export type PluginId =
-  // Sources
+  // Sources: shop platforms and files
   | "woocommerce"
   | "shopify"
-  | "file-import"
+  | "bigcommerce"
+  | "wix"
+  | "squarespace"
+  | "ecwid"
+  | "magento"
+  | "prestashop"
+  | "shopware"
+  | "opencart"
   | "medusa"
+  | "adobe-commerce"
+  | "salesforce-commerce"
+  | "commercetools"
+  | "file-import"
+  | "google-sheets"
   // Marketplaces
   | "walmart-us"
   | "amazon"
@@ -28,6 +40,21 @@ export type PluginId =
   | "allegro"
   | "mercado-libre"
   | "zalando"
+  | "otto"
+  | "cdiscount"
+  | "fnac"
+  | "empik"
+  | "rakuten"
+  | "back-market"
+  | "reverb"
+  | "onbuy"
+  | "fruugo"
+  | "shopee"
+  | "lazada"
+  | "flipkart"
+  | "noon"
+  | "trendyol"
+  | "emag"
   // Shopping channels
   | "google-merchant"
   | "meta-catalog"
@@ -35,6 +62,9 @@ export type PluginId =
   | "pinterest"
   | "tiktok"
   | "snapchat"
+  | "idealo"
+  | "pricerunner"
+  | "ceneo"
   // Paid ads
   | "google-ads"
   | "walmart-connect"
@@ -60,6 +90,8 @@ export interface PluginDef {
   /** Short label for tight spaces such as table cells and reasons. */
   shortName: string;
   category: PluginCategory;
+  /** The kind of plugin within its category, such as "Hosted platforms" or "Books and media". */
+  group: string;
   stage: PluginStage;
   version: string;
   summary: string;
@@ -91,6 +123,21 @@ export interface Workspace {
 export type ShopPluginChoice = "default" | "on" | "off";
 export type ConnectionStatus = "connected" | "missing" | "expired";
 
+/** Sample only: how the stand-in catalog of a shop added in the dashboard is generated. */
+export interface CatalogSpec {
+  products: number;
+  skuPrefix: string;
+  isbnOffset: number;
+}
+
+/** Where a shop added in the dashboard is in its setup. */
+export interface ShopSetup {
+  /** Feeds chosen during setup that haven't had their first rules approved, so don't run yet. */
+  pendingFeeds: Feed[];
+  /** Steps outside Feedlane that the merchant marked as done, by step id. */
+  done: Record<string, { at: string; by: string }>;
+}
+
 export interface Shop {
   id: string;
   name: string;
@@ -105,6 +152,12 @@ export interface Shop {
   products: number;
   variants: number;
   lastSyncedAt: string;
+  /** The input plugin its products come from. The sample's shops are on WooCommerce. */
+  platform?: PluginId;
+  /** Set on shops added in the dashboard. */
+  addedAt?: string;
+  catalog?: CatalogSpec;
+  setup?: ShopSetup;
 }
 
 export interface FeedCounts {
@@ -127,6 +180,8 @@ export interface Feed {
   name: string;
   paused: boolean;
   delivery: "hosted-xml" | "api";
+  /** Prices go out in this currency. The sample's feeds are in USD. */
+  currency?: string;
   hostedUrl?: string;
   schedule: string;
   version: number;

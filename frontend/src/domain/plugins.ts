@@ -4,16 +4,41 @@ import type { PluginCategory, PluginDef, PluginId, PluginStage } from "./types";
   The plugin registry. In the product each plugin registers itself with an ID, version,
   category, config schema, dependencies and capabilities; the registry drives Settings.
 
-  Every source, marketplace, shopping channel and ad channel Feedlane plans to support is
-  listed, so a workspace can decide what its shops may use. Only the "available" ones
-  work in this dashboard: WooCommerce, Google Merchant Center and Walmart from the first
-  release, Janus, and the Google Ads and Walmart Connect readers that the Advertising page
-  uses. The rest can be switched on, and wait for their release.
+  Every input (shop platforms and files products come from) and output (marketplaces,
+  shopping channels and ad channels products go to) Feedlane plans to support is listed,
+  so a workspace can decide what its shops may use. Only the "available" ones work in this
+  dashboard: WooCommerce, Google Merchant Center and Walmart from the first release, Janus,
+  and the Google Ads and Walmart Connect readers that the Advertising page uses. The rest
+  are placeholders: they can be switched on, and wait for their release.
 */
 
 const source: PluginId[] = ["woocommerce"];
 
-export const PLUGINS: PluginDef[] = [
+type Entry = Omit<PluginDef, "group">;
+
+/** A plugin that isn't built yet: listed so it can be allowed and chosen ahead of its release. */
+function placeholder(
+  id: PluginId,
+  name: string,
+  category: PluginDef["category"],
+  summary: string,
+  extra: Partial<Entry> = {},
+): Entry {
+  return {
+    id,
+    name,
+    shortName: name,
+    category,
+    stage: "planned",
+    version: "0.0.0",
+    summary,
+    requires: category === "source" ? [] : source,
+    connection: { label: `${name} connection` },
+    ...extra,
+  };
+}
+
+const ENTRIES: Entry[] = [
   /* ---------- Sources ---------- */
   {
     id: "woocommerce",
@@ -397,6 +422,42 @@ export const PLUGINS: PluginDef[] = [
     connection: { label: "Criteo account" },
   },
 
+  /* ---------- More shop platforms and files ---------- */
+  placeholder("bigcommerce", "BigCommerce", "source", "Imports products and variants from a BigCommerce store.", { connection: { label: "BigCommerce app install" } }),
+  placeholder("wix", "Wix", "source", "Imports products and variants from a Wix store.", { connection: { label: "Wix app install" } }),
+  placeholder("squarespace", "Squarespace", "source", "Imports products and variants from a Squarespace store."),
+  placeholder("ecwid", "Ecwid", "source", "Imports products and options from an Ecwid store.", { connection: { label: "Ecwid app install" } }),
+  placeholder("magento", "Magento Open Source", "source", "Imports simple and configurable products with their stock.", { shortName: "Magento" }),
+  placeholder("prestashop", "PrestaShop", "source", "Imports products and combinations through the PrestaShop web service."),
+  placeholder("shopware", "Shopware", "source", "Imports products and variants from Shopware 6."),
+  placeholder("opencart", "OpenCart", "source", "Imports products and options from an OpenCart store."),
+  placeholder("adobe-commerce", "Adobe Commerce", "source", "Imports products and stock from Adobe Commerce, Magento's commercial edition."),
+  placeholder("salesforce-commerce", "Salesforce Commerce Cloud", "source", "Imports products and inventory from Salesforce B2C Commerce.", { shortName: "Salesforce" }),
+  placeholder("commercetools", "commercetools", "source", "Imports products and variants from a commercetools project."),
+  placeholder("google-sheets", "Google Sheets", "source", "Imports a catalog kept in a spreadsheet, row by row.", { connection: { label: "Google account connection" } }),
+
+  /* ---------- More marketplaces ---------- */
+  placeholder("otto", "OTTO Market", "marketplace", "Listings on OTTO's marketplace for partner sellers.", { shortName: "OTTO", markets: "Germany" }),
+  placeholder("cdiscount", "Cdiscount", "marketplace", "Listings on Cdiscount's marketplace.", { markets: "France" }),
+  placeholder("fnac", "Fnac Marketplace", "marketplace", "Listings on Fnac's marketplace, known for books, music and electronics.", { shortName: "Fnac", markets: "France" }),
+  placeholder("empik", "Empik Marketplace", "marketplace", "Listings on Empik's marketplace, known for books and media.", { shortName: "Empik", markets: "Poland" }),
+  placeholder("rakuten", "Rakuten", "marketplace", "Listings on Rakuten's marketplaces.", { markets: "Japan, France" }),
+  placeholder("back-market", "Back Market", "marketplace", "Listings for refurbished electronics, graded by condition.", { markets: "United States and Europe" }),
+  placeholder("reverb", "Reverb", "marketplace", "Listings for musical instruments and audio gear.", { markets: "Worldwide" }),
+  placeholder("onbuy", "OnBuy", "marketplace", "Listings on OnBuy's marketplace.", { markets: "United Kingdom" }),
+  placeholder("fruugo", "Fruugo", "marketplace", "One catalog listed, translated and priced for many countries.", { markets: "Worldwide" }),
+  placeholder("shopee", "Shopee", "marketplace", "Listings on Shopee.", { markets: "Southeast Asia, Taiwan, Brazil" }),
+  placeholder("lazada", "Lazada", "marketplace", "Listings on Lazada.", { markets: "Southeast Asia" }),
+  placeholder("flipkart", "Flipkart", "marketplace", "Listings on Flipkart's marketplace.", { markets: "India" }),
+  placeholder("noon", "noon", "marketplace", "Listings on noon.", { markets: "United Arab Emirates, Saudi Arabia, Egypt" }),
+  placeholder("trendyol", "Trendyol", "marketplace", "Listings on Trendyol's marketplace.", { markets: "Türkiye and more" }),
+  placeholder("emag", "eMAG Marketplace", "marketplace", "Listings on eMAG's marketplace.", { shortName: "eMAG", markets: "Romania, Bulgaria, Hungary" }),
+
+  /* ---------- Price comparison ---------- */
+  placeholder("idealo", "idealo", "channel", "Publishes a feed for idealo's price comparison.", { markets: "Germany, Austria and other European countries" }),
+  placeholder("pricerunner", "PriceRunner", "channel", "Publishes a feed for PriceRunner's price comparison.", { markets: "United Kingdom and the Nordics" }),
+  placeholder("ceneo", "Ceneo", "channel", "Publishes a feed for Ceneo's price comparison.", { markets: "Poland" }),
+
   /* ---------- Features ---------- */
   {
     id: "janus",
@@ -409,6 +470,66 @@ export const PLUGINS: PluginDef[] = [
     requires: source,
   },
 ];
+
+/* ---------- Kinds of plugin ---------- */
+
+/** Each category's kinds, in the order Settings shows them, with the plugins of each kind. */
+export const GROUPS: Record<PluginDef["category"], Record<string, PluginId[]>> = {
+  source: {
+    "Hosted platforms": ["shopify", "bigcommerce", "wix", "squarespace", "ecwid"],
+    "Self-hosted platforms": ["woocommerce", "magento", "prestashop", "shopware", "opencart", "medusa"],
+    "Enterprise platforms": ["adobe-commerce", "salesforce-commerce", "commercetools"],
+    "Files and spreadsheets": ["file-import", "google-sheets"],
+  },
+  marketplace: {
+    General: [
+      "walmart-us", "amazon", "ebay", "target-plus", "kaufland", "otto", "cdiscount", "bol", "allegro", "emag",
+      "onbuy", "fruugo", "rakuten", "mercado-libre", "trendyol", "noon", "flipkart", "shopee", "lazada",
+    ],
+    "Books and media": ["abebooks", "fnac", "empik"],
+    Electronics: ["best-buy", "newegg", "back-market"],
+    "Fashion": ["zalando"],
+    "Home and furniture": ["wayfair"],
+    "Handmade and specialist": ["etsy", "reverb"],
+  },
+  channel: {
+    "Search and shopping": ["google-merchant", "microsoft-merchant"],
+    Social: ["meta-catalog", "pinterest", "tiktok", "snapchat"],
+    "Price comparison": ["idealo", "pricerunner", "ceneo"],
+  },
+  ads: {
+    "Search and shopping ads": ["google-ads", "microsoft-ads"],
+    "Social ads": ["meta-ads", "pinterest-ads", "tiktok-ads", "snapchat-ads"],
+    "Retail media and retargeting": ["walmart-connect", "amazon-ads", "criteo"],
+  },
+  feature: { Assistant: ["janus"] },
+};
+
+const groupOf = (e: Entry): string => {
+  const found = Object.entries(GROUPS[e.category]).find(([, ids]) => ids.includes(e.id));
+  if (!found) throw new Error(`No kind set for plugin ${e.id}`);
+  return found[0];
+};
+
+const order = (e: Entry): number => {
+  const ids = Object.values(GROUPS[e.category]).flat();
+  return ids.indexOf(e.id);
+};
+
+const CATEGORY_ORDER: PluginDef["category"][] = ["source", "marketplace", "channel", "ads", "feature"];
+
+export const PLUGINS: PluginDef[] = [...ENTRIES]
+  .sort((a, b) => CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category) || order(a) - order(b))
+  .map((e) => ({ ...e, group: groupOf(e) }));
+
+/** Inputs are where products come from; outputs are where they go. */
+export type Direction = "input" | "output" | "feature";
+
+export function directionOf(category: PluginDef["category"]): Direction {
+  if (category === "source") return "input";
+  if (category === "feature") return "feature";
+  return "output";
+}
 
 export const PLUGIN_IDS = PLUGINS.map((p) => p.id);
 
@@ -428,7 +549,7 @@ export const CATEGORY_LABEL: Record<PluginCategory, string> = {
 
 /** Plural headings, in the order Settings shows the groups. */
 export const CATEGORY_GROUPS: { category: PluginCategory; title: string; description: string }[] = [
-  { category: "source", title: "Sources", description: "Where products come from." },
+  { category: "source", title: "Shop platforms and files", description: "Feedlane imports products, variants, prices and stock from these." },
   { category: "marketplace", title: "Marketplaces", description: "Where you sell, with listings, prices and inventory kept in step." },
   {
     category: "channel",
@@ -442,6 +563,29 @@ export const CATEGORY_GROUPS: { category: PluginCategory; title: string; descrip
   },
   { category: "feature", title: "Features", description: "Help inside Feedlane." },
 ];
+
+/** Settings shows plugins in this order: what products come from, then where they go. */
+export const DIRECTIONS: { direction: Direction; title: string; description: string; categories: PluginCategory[] }[] = [
+  {
+    direction: "input",
+    title: "Input",
+    description: "Where products come from: shop platforms, files and spreadsheets.",
+    categories: ["source"],
+  },
+  {
+    direction: "output",
+    title: "Output",
+    description: "Where products go: marketplaces, shopping channels and the ad accounts that promote them.",
+    categories: ["marketplace", "channel", "ads"],
+  },
+  { direction: "feature", title: "Features", description: "Help inside Feedlane.", categories: ["feature"] },
+];
+
+/** "Sells in" for a marketplace, "Shows in" for a channel. */
+export function marketsNote(def: PluginDef): string | null {
+  if (!def.markets) return null;
+  return `${def.category === "marketplace" ? "Sells in" : "Shows in"} ${def.markets}.`;
+}
 
 export const STAGE_LABEL: Record<PluginStage, string> = {
   available: "Available",

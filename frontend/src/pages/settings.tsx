@@ -1,4 +1,4 @@
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { toast } from "sonner";
@@ -8,13 +8,14 @@ import { Segmented } from "@/components/segmented";
 import { EffectiveState, StagePill } from "@/components/status";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { effectiveFeed, effectivePlugin, effectiveShop, workspaceState } from "@/domain/effective";
-import { CATEGORY_GROUPS, CATEGORY_LABEL, PLUGINS } from "@/domain/plugins";
+import { CATEGORY_GROUPS, CATEGORY_LABEL, DIRECTIONS, type Direction, directionOf, marketsNote, PLUGINS } from "@/domain/plugins";
 import { CHOICE_LABEL } from "@/domain/reducer";
-import type { PluginCategory, PluginDef, Shop, ShopPluginChoice } from "@/domain/types";
+import type { PluginDef, Shop, ShopPluginChoice } from "@/domain/types";
 import { dateTime, timeAgo } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/state/store";
@@ -129,121 +130,186 @@ function WorkspaceSection() {
   );
 }
 
-type CategoryFilter = "all" | PluginCategory;
+type DirectionFilter = "all" | Direction;
+
+const matches = (def: PluginDef, q: string) =>
+  !q || [def.name, def.shortName, def.group, def.markets ?? ""].some((t) => t.toLowerCase().includes(q));
 
 function PluginsSection() {
-  const { settings } = useStore();
-  const request = useChange();
-  const [filter, setFilter] = useState<CategoryFilter>("all");
+  const [filter, setFilter] = useState<DirectionFilter>("all");
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
 
-  const inUse = (def: PluginDef) =>
-    settings.shops.filter((s) => effectivePlugin(settings, s.id, def.id).status === "on").length;
-  const groups = CATEGORY_GROUPS.filter((g) => filter === "all" || g.category === filter);
-  const countOf = (c: PluginCategory) => PLUGINS.filter((p) => p.category === c).length;
+  const countOf = (d: Direction) => PLUGINS.filter((p) => directionOf(p.category) === d).length;
+  const directions = DIRECTIONS.filter((d) => filter === "all" || d.direction === filter);
+  const found = PLUGINS.filter((def) => matches(def, q) && directions.some((d) => d.categories.includes(def.category)));
 
   return (
     <Section
       id="plugins"
       title="Plugins"
-      description="Choose which plugins shops in this workspace may use, and what a shop gets when it uses the workspace default. Plugins that aren't released yet can be switched on now; they start when they're released."
+      description="Choose which plugins shops in this workspace may use, and what a shop gets when it uses the workspace default. Input plugins bring products in; output plugins send them to marketplaces, shopping channels and ad accounts. Plugins that aren't released yet can be switched on now; they start when they're released."
     >
-      <Segmented
-        label="Plugin type"
-        value={filter}
-        onChange={setFilter}
-        options={[
-          { value: "all", label: `All (${PLUGINS.length})` },
-          ...CATEGORY_GROUPS.map((g) => ({ value: g.category, label: `${g.title} (${countOf(g.category)})` })),
-        ]}
-      />
-      <div className="mt-4 space-y-6">
-        {groups.map((g) => (
-          <div key={g.category}>
-            <h3 className="font-medium text-ink">{g.title}</h3>
-            <p className="mb-2 text-ink-2">{g.description}</p>
-            <Panel className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="pl-5">Plugin</TableHead>
-                    <TableHead>Allowed in workspace</TableHead>
-                    <TableHead>Default for shops</TableHead>
-                    <TableHead className="pr-5 text-right">Running in</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {PLUGINS.filter((def) => def.category === g.category).map((def) => {
-                    const s = settings.workspace.plugins[def.id];
-                    return (
-                      <TableRow key={def.id}>
-                        <TableCell className="py-3 pl-5 whitespace-normal">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-medium text-ink">{def.name}</span>
-                            <StagePill stage={def.stage} />
-                          </div>
-                          <div className="max-w-[52ch] text-xs text-ink-2">
-                            {def.summary}
-                            {def.markets && <> Sells in {def.markets}.</>}
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-2.5">
-                            <Switch
-                              id={`allow-${def.id}`}
-                              checked={s.allowed}
-                              aria-label={`Allow ${def.name}`}
-                              onCheckedChange={(allowed) =>
-                                request({
-                                  action: { type: "workspace/setPluginAllowed", pluginId: def.id, allowed },
-                                  title: allowed ? `Allow ${def.name}?` : `Stop allowing ${def.name}?`,
-                                  confirmLabel: allowed ? "Allow" : "Disallow plugin",
-                                  done: allowed ? `${def.name} allowed` : `${def.name} disallowed`,
-                                  description: allowed
-                                    ? undefined
-                                    : "No shop can use it while it's disallowed, whatever the shop chose. Shop choices are kept for when you allow it again.",
-                                })
-                              }
-                            />
-                            <label htmlFor={`allow-${def.id}`} className="text-ink-2 whitespace-nowrap">
-                              {s.allowed ? "Allowed" : "Not allowed"}
-                            </label>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-2.5">
-                            <Switch
-                              id={`default-${def.id}`}
-                              checked={s.defaultOn}
-                              disabled={!s.allowed}
-                              aria-label={`${def.name} on by default`}
-                              onCheckedChange={(defaultOn) =>
-                                request({
-                                  action: { type: "workspace/setPluginDefault", pluginId: def.id, defaultOn },
-                                  title: `Turn ${def.name} ${defaultOn ? "on" : "off"} by default?`,
-                                  confirmLabel: defaultOn ? "Turn on by default" : "Turn off by default",
-                                  done: `${def.name} is now ${defaultOn ? "on" : "off"} by default`,
-                                  description: "This applies to shops set to 'Use workspace default'.",
-                                })
-                              }
-                            />
-                            <label htmlFor={`default-${def.id}`} className="text-ink-2">
-                              {s.defaultOn ? "On" : "Off"}
-                            </label>
-                          </div>
-                        </TableCell>
-                        <TableCell className="tabular pr-5 text-right whitespace-nowrap text-ink-2">
-                          {inUse(def)} of {settings.shops.length} shops
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </Panel>
-          </div>
-        ))}
+      <div className="flex flex-wrap items-center gap-3">
+        <Segmented
+          label="Plugin direction"
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { value: "all", label: `All (${PLUGINS.length})` },
+            ...DIRECTIONS.map((d) => ({ value: d.direction, label: `${d.title} (${countOf(d.direction)})` })),
+          ]}
+        />
+        <div className="relative w-full sm:w-72">
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ink-2" aria-hidden />
+          <Input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Find a plugin, kind or market"
+            aria-label="Find a plugin"
+            className="bg-surface pl-8"
+          />
+        </div>
+      </div>
+
+      {found.length === 0 && (
+        <Panel className="mt-4 px-5 py-6 text-ink-2">
+          No plugins match "{query.trim()}"{filter !== "all" && " in this direction"}.{" "}
+          <Button variant="link" className="h-auto p-0" onClick={() => (setQuery(""), setFilter("all"))}>
+            Show all plugins
+          </Button>
+        </Panel>
+      )}
+
+      <div className="mt-4 space-y-10">
+        {directions.map((d) => {
+          const defs = found.filter((def) => d.categories.includes(def.category));
+          if (!defs.length) return null;
+          return (
+            <div key={d.direction}>
+              <div className="mb-3 border-b border-line pb-2">
+                <h3 className="text-[15px] font-semibold text-ink">{d.title}</h3>
+                <p className="text-ink-2">{d.description}</p>
+              </div>
+              <div className="space-y-6">
+                {CATEGORY_GROUPS.filter((g) => d.categories.includes(g.category)).map((g) => {
+                  const inCategory = defs.filter((def) => def.category === g.category);
+                  if (!inCategory.length) return null;
+                  return <PluginTable key={g.category} title={g.title} description={g.description} defs={inCategory} />;
+                })}
+              </div>
+            </div>
+          );
+        })}
       </div>
     </Section>
+  );
+}
+
+function PluginTable({ title, description, defs }: { title: string; description: string; defs: PluginDef[] }) {
+  const { settings } = useStore();
+  const request = useChange();
+  const inUse = (def: PluginDef) =>
+    settings.shops.filter((s) => effectivePlugin(settings, s.id, def.id).status === "on").length;
+  const kinds = [...new Set(defs.map((d) => d.group))];
+
+  return (
+    <div>
+      <h4 className="font-medium text-ink">{title}</h4>
+      <p className="mb-2 text-ink-2">{description}</p>
+      <Panel className="overflow-x-auto">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="pl-5">Plugin</TableHead>
+              <TableHead>Allowed in workspace</TableHead>
+              <TableHead>Default for shops</TableHead>
+              <TableHead className="pr-5 text-right">Running in</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {kinds.flatMap((kind) => [
+              kinds.length > 1 && (
+                <TableRow key={`kind-${kind}`} className="bg-paper hover:bg-paper">
+                  <TableCell colSpan={4} className="py-1.5 pl-5 text-xs font-medium text-ink-2">
+                    {kind} <span className="tabular font-normal">({defs.filter((d) => d.group === kind).length})</span>
+                  </TableCell>
+                </TableRow>
+              ),
+              ...defs
+                .filter((d) => d.group === kind)
+                .map((def) => {
+                  const s = settings.workspace.plugins[def.id];
+                  const markets = marketsNote(def);
+                  return (
+                    <TableRow key={def.id}>
+                      <TableCell className="py-3 pl-5 whitespace-normal">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-medium text-ink">{def.name}</span>
+                          <StagePill stage={def.stage} />
+                        </div>
+                        <div className="max-w-[52ch] text-xs text-ink-2">
+                          {def.summary}
+                          {markets && <> {markets}</>}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2.5">
+                          <Switch
+                            id={`allow-${def.id}`}
+                            checked={s.allowed}
+                            aria-label={`Allow ${def.name}`}
+                            onCheckedChange={(allowed) =>
+                              request({
+                                action: { type: "workspace/setPluginAllowed", pluginId: def.id, allowed },
+                                title: allowed ? `Allow ${def.name}?` : `Stop allowing ${def.name}?`,
+                                confirmLabel: allowed ? "Allow" : "Disallow plugin",
+                                done: allowed ? `${def.name} allowed` : `${def.name} disallowed`,
+                                description: allowed
+                                  ? undefined
+                                  : "No shop can use it while it's disallowed, whatever the shop chose. Shop choices are kept for when you allow it again.",
+                              })
+                            }
+                          />
+                          <label htmlFor={`allow-${def.id}`} className="text-ink-2 whitespace-nowrap">
+                            {s.allowed ? "Allowed" : "Not allowed"}
+                          </label>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2.5">
+                          <Switch
+                            id={`default-${def.id}`}
+                            checked={s.defaultOn}
+                            disabled={!s.allowed}
+                            aria-label={`${def.name} on by default`}
+                            onCheckedChange={(defaultOn) =>
+                              request({
+                                action: { type: "workspace/setPluginDefault", pluginId: def.id, defaultOn },
+                                title: `Turn ${def.name} ${defaultOn ? "on" : "off"} by default?`,
+                                confirmLabel: defaultOn ? "Turn on by default" : "Turn off by default",
+                                done: `${def.name} is now ${defaultOn ? "on" : "off"} by default`,
+                                description: "This applies to shops set to 'Use workspace default'.",
+                              })
+                            }
+                          />
+                          <label htmlFor={`default-${def.id}`} className="text-ink-2">
+                            {s.defaultOn ? "On" : "Off"}
+                          </label>
+                        </div>
+                      </TableCell>
+                      <TableCell className="tabular pr-5 text-right whitespace-nowrap text-ink-2">
+                        {inUse(def)} of {settings.shops.length} shops
+                      </TableCell>
+                    </TableRow>
+                  );
+                }),
+            ])}
+          </TableBody>
+        </Table>
+      </Panel>
+    </div>
   );
 }
 
@@ -346,9 +412,12 @@ function ShopSettings({ shop }: { shop: Shop }) {
           {CATEGORY_GROUPS.map((g) => {
             const defs = rest.filter((d) => d.category === g.category);
             if (!defs.length) return null;
+            const dir = DIRECTIONS.find((d) => d.categories.includes(g.category))!;
             return (
               <div key={g.category} className="border-t border-line">
-                <h4 className="bg-paper px-5 py-2 text-xs font-medium text-ink-2">{g.title}</h4>
+                <h4 className="bg-paper px-5 py-2 text-xs font-medium text-ink-2">
+                  {dir.direction === "feature" ? g.title : `${dir.title}: ${g.title.toLowerCase()}`}
+                </h4>
                 <ul className="divide-y divide-line">
                   {defs.map((def) => (
                     <ShopPluginRow key={def.id} shop={shop} def={def} onChoose={choose} />
@@ -387,7 +456,7 @@ function ShopPluginRow({
           <StagePill stage={def.stage} />
         </div>
         <p className="text-xs text-ink-2">
-          {CATEGORY_LABEL[def.category]}
+          {CATEGORY_LABEL[def.category]}, {def.group.toLowerCase()}
           {conn && <>, {CONNECTION_LABEL[conn].toLowerCase()}</>}
         </p>
       </div>

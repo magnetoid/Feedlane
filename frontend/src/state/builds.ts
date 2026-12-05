@@ -39,7 +39,7 @@ export function buildFor(feed: Feed, rules: Rule[]): FeedBuild {
   if (!byFeed) cache.set(rules, (byFeed = new Map()));
   const key = `${feed.id}:${feed.sourceSnapshot ?? ""}`;
   let build = byFeed.get(key);
-  if (!build) byFeed.set(key, (build = buildFeed(sourceFor(feed), rules, feed.destination)));
+  if (!build) byFeed.set(key, (build = buildFeed(sourceFor(feed), rules, feed.destination, feed.currency)));
   return build;
 }
 
