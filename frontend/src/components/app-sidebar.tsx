@@ -1,4 +1,19 @@
-import { CircleAlert, History, LayoutGrid, ListChecks, ListTree, Megaphone, Package, Settings2, Store } from "lucide-react";
+import {
+  Bell,
+  CircleAlert,
+  FolderTree,
+  History,
+  LayoutGrid,
+  ListChecks,
+  ListTree,
+  Megaphone,
+  Package,
+  PencilLine,
+  RefreshCw,
+  Settings2,
+  Store,
+  Users,
+} from "lucide-react";
 import { NavLink, useLocation } from "react-router";
 import {
   Sidebar,
@@ -31,6 +46,14 @@ const NAV = [
   { to: "/approvals", label: "Approvals", icon: ListChecks },
   { to: "/runs", label: "Run history", icon: History },
   { to: "/advertising", label: "Advertising", icon: Megaphone },
+];
+
+// Features shown with sample data before they're released. Each page says so at the top.
+const PREVIEWS = [
+  { to: "/stock", label: "Stock and price sync", icon: RefreshCw },
+  { to: "/categories", label: "Category mapping", icon: FolderTree },
+  { to: "/bulk-edit", label: "Bulk edit", icon: PencilLine },
+  { to: "/alerts", label: "Alerts", icon: Bell },
 ];
 
 export function AppSidebar() {
@@ -118,9 +141,35 @@ export function AppSidebar() {
         </SidebarGroup>
 
         <SidebarGroup>
+          <SidebarGroupLabel>Previews</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {PREVIEWS.map((item) => (
+                <SidebarMenuItem key={item.to}>
+                  <SidebarMenuButton asChild isActive={isActive(item.to)}>
+                    <NavLink to={item.to}>
+                      <item.icon />
+                      <span>{item.label}</span>
+                    </NavLink>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <SidebarGroup>
           <SidebarGroupLabel>Workspace</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={isActive("/team")}>
+                  <NavLink to="/team">
+                    <Users />
+                    <span>Team</span>
+                  </NavLink>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
               <SidebarMenuItem>
                 <SidebarMenuButton asChild isActive={isActive("/settings")}>
                   <NavLink to="/settings">

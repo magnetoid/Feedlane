@@ -76,7 +76,15 @@ export type PluginId =
   | "snapchat-ads"
   | "criteo"
   // Features
-  | "janus";
+  | "janus"
+  | "category-mapping"
+  | "bulk-edit"
+  | "translations"
+  | "title-tests"
+  | "stock-sync"
+  | "alerts"
+  | "order-import"
+  | "repricing";
 
 /** "channel" is a shopping channel: a product catalog for free listings and the ads that run on it. */
 export type PluginCategory = "source" | "marketplace" | "channel" | "ads" | "feature";

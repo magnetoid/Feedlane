@@ -10,7 +10,7 @@ The merchant dashboard lives in [`frontend/`](frontend): React, TypeScript and V
 cd frontend
 npm install
 npm run dev        # http://localhost:5180
-npm test           # switch, plugin, rules-engine, approval, channel-result, held-run, ad, product and shop-setup tests
+npm test           # switch, plugin, rules-engine, approval, channel-result, held-run, ad, product, shop-setup and category tests
 npm run build
 ```
 
@@ -26,6 +26,7 @@ It runs on sample data until the Django API exists:
 - `src/domain/ads.ts` adds up ad results by period, campaign and product, flags spend on offers that have a problem now (disapproved, out of stock, failing Feedlane's checks, or leaving with a held run), and reports how a Google feed is set up for ads. It also sorts each advertised product's last 30 days into a result: top seller (5× return or better with 5 or more orders), low return (under 2× on $15 or more of spend) or steady. Every feed's source carries that result as "Ad results, last 30 days", so a rule can put it in a custom label.
 - `src/domain/setup.ts` adds a shop: its ids, the feeds it starts with, and what's left to do. A new shop's feeds wait in its setup until their starting rules are approved, then join its feeds as version 1. Shops added here get a generated catalog from `addedShopCatalog` in `src/data/catalog.ts`.
 - `src/domain/products.ts` works out where each product stands in each feed of its shop: live, waiting on the channel, a channel problem, failing Feedlane's checks, leaving with a held run, left out by a rule, or stopped because the feed is off.
+- `src/data/previews.ts` holds the sample data for the preview pages: stock sync settings and locations, overrides, alert rules and the team. `src/domain/categories.ts` groups a shop's catalog by category and edition and reads the Google category each feed's rules give it today.
 - `src/styles/globals.css` holds the theme tokens every plugin's UI shares, including the two chart series colours, checked with the data-viz palette validator.
 
 Rule changes go through a feed's Rules tab: edit a draft, watch what it changes, submit it, then approve it from Approvals. Janus suggestions on the Issues page add to the same draft.
@@ -41,5 +42,14 @@ Shops › Add a shop connects a store, imports its products and picks a market a
 Products lists every product once, with where it stands in each channel, its price, stock and ad spend. Views narrow it to products that need attention, are out of stock or are advertised, and a search finds one by name, SKU, ISBN or author. Opening a product shows why it's in each state, links to it in each feed, and its ad results.
 
 Advertising shows what the campaigns on your feeds spent and sold, for shops with Google Ads or Walmart Connect switched on: totals against the period before, spend and sales by day (as a chart or a table), each campaign, and the products with the most spend, with each one's result and any problem the offer has now. It also lists the paid-ads plugins not yet on. A Google feed's Ads tab shows which offers can show in Shopping ads and which stay in free listings only, the custom labels its rules set, and its Merchant Center promotions. While Google Ads is on, it also offers a rule that labels products by their ad results. The rule goes into the draft like any other rule change and takes effect once it's approved.
+
+The sidebar's Previews group shows features that aren't released yet, on the sample data. Each page says so at the top, and nothing on it changes a feed or is saved.
+
+- Stock and price sync: when each feed's prices and stock reach the channel, what's waiting to go out, a buffer per SKU and what happens at zero stock, and the stock locations each channel sells from.
+- Category mapping: each shop category mapped once to Google's product categories and Walmart's product types, starting from what each feed's rules set today.
+- Bulk edit and overrides: the overrides in use, one value for one offer on top of the rules, and a bulk edit that fills an attribute gap for every offer that has it.
+- Alerts: which events send an email or Slack alert, and the alerts the sample would have sent from its held runs and channel results.
+
+Team, under Workspace, shows who's in the workspace, which shops each person can see, and what each role can do, including what Janus may and may not do. Settings › Plugins also lists the catalog tools (category mapping, bulk edit, translations, title tests) and operations features (stock and price sync, alerts, order import, repricing) as features, with their release stage.
 
 Switches, rule changes, imports, resubmissions, decisions on held runs and shops added here are saved in your browser only. Settings › Restore sample data resets all of them.

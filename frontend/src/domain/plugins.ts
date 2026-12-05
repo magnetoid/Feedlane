@@ -469,6 +469,16 @@ const ENTRIES: Entry[] = [
     summary: "Suggests mappings, explains feed issues and drafts fixes for you to review.",
     requires: source,
   },
+
+  /* ---------- More features (previews with sample data) ---------- */
+  placeholder("category-mapping", "Category mapping", "feature", "Maps each shop category to the channels' own categories once, for every feed.", { stage: "next", connection: undefined }),
+  placeholder("bulk-edit", "Bulk edit and overrides", "feature", "Changes feed values for chosen offers without touching the store, with approval.", { connection: undefined }),
+  placeholder("translations", "Translations", "feature", "Translates titles and descriptions for feeds in another language.", { connection: undefined }),
+  placeholder("title-tests", "Title tests", "feature", "Tries two title templates on halves of a feed and compares clicks.", { connection: undefined }),
+  placeholder("stock-sync", "Stock and price sync", "feature", "Keeps stock and prices the same on every channel, with buffers and stock locations.", { stage: "next", connection: undefined }),
+  placeholder("alerts", "Alerts", "feature", "Tells you by email or in Slack when a run is held, disapprovals rise or a connection lapses.", { stage: "next", connection: { label: "Slack workspace connection" } }),
+  placeholder("order-import", "Order import", "feature", "Brings marketplace orders into the store, so stock is right after each sale.", { connection: undefined }),
+  placeholder("repricing", "Repricing", "feature", "Moves marketplace prices within limits you set, following other sellers.", { connection: undefined }),
 ];
 
 /* ---------- Kinds of plugin ---------- */
@@ -502,7 +512,11 @@ export const GROUPS: Record<PluginDef["category"], Record<string, PluginId[]>> =
     "Social ads": ["meta-ads", "pinterest-ads", "tiktok-ads", "snapchat-ads"],
     "Retail media and retargeting": ["walmart-connect", "amazon-ads", "criteo"],
   },
-  feature: { Assistant: ["janus"] },
+  feature: {
+    Assistant: ["janus"],
+    "Catalog tools": ["category-mapping", "bulk-edit", "translations", "title-tests"],
+    Operations: ["stock-sync", "alerts", "order-import", "repricing"],
+  },
 };
 
 const groupOf = (e: Entry): string => {
@@ -561,7 +575,7 @@ export const CATEGORY_GROUPS: { category: PluginCategory; title: string; descrip
     title: "Paid ads",
     description: "Ad accounts Feedlane reads results from, so ad spend shows next to the products and feeds behind it.",
   },
-  { category: "feature", title: "Features", description: "Help inside Feedlane." },
+  { category: "feature", title: "Features", description: "Janus, catalog tools and operations inside Feedlane." },
 ];
 
 /** Settings shows plugins in this order: what products come from, then where they go. */
@@ -578,7 +592,12 @@ export const DIRECTIONS: { direction: Direction; title: string; description: str
     description: "Where products go: marketplaces, shopping channels and the ad accounts that promote them.",
     categories: ["marketplace", "channel", "ads"],
   },
-  { direction: "feature", title: "Features", description: "Help inside Feedlane.", categories: ["feature"] },
+  {
+    direction: "feature",
+    title: "Features",
+    description: "Tools inside Feedlane that work across inputs and outputs. Most have a preview with sample data in the sidebar.",
+    categories: ["feature"],
+  },
 ];
 
 /** "Sells in" for a marketplace, "Shows in" for a channel. */

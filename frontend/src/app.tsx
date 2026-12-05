@@ -10,7 +10,10 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { workspaceState } from "@/domain/effective";
 import { AddShopPage } from "@/pages/add-shop";
 import { AdvertisingPage } from "@/pages/advertising";
+import { AlertsPage } from "@/pages/alerts";
 import { ApprovalsPage } from "@/pages/approvals";
+import { BulkEditPage } from "@/pages/bulk-edit";
+import { CategoriesPage } from "@/pages/categories";
 import { FeedDetailPage } from "@/pages/feed-detail";
 import { FeedsPage } from "@/pages/feeds";
 import { IssuesPage } from "@/pages/issues";
@@ -20,6 +23,8 @@ import { RunsPage } from "@/pages/runs";
 import { SettingsPage } from "@/pages/settings";
 import { ShopSetupPage } from "@/pages/shop-setup";
 import { ShopsPage } from "@/pages/shops";
+import { StockSyncPage } from "@/pages/stock-sync";
+import { TeamPage } from "@/pages/team";
 import { useSubmissionNotices } from "@/state/channel";
 import { StoreProvider, useStore } from "@/state/store";
 
@@ -114,6 +119,11 @@ const router = createBrowserRouter([
       { path: "approvals", element: <ApprovalsPage /> },
       { path: "runs", element: <RunsPage /> },
       { path: "advertising", element: <AdvertisingPage /> },
+      { path: "stock", element: <StockSyncPage /> },
+      { path: "categories", element: <CategoriesPage /> },
+      { path: "bulk-edit", element: <BulkEditPage /> },
+      { path: "alerts", element: <AlertsPage /> },
+      { path: "team", element: <TeamPage /> },
       { path: "settings", element: <SettingsPage /> },
       { path: "*", element: <NotFound /> },
     ],
