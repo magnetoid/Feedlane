@@ -1,0 +1,198 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/ibm-plex-sans";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+  Feedlane design tokens. Keep every plugin on these so branding stays consistent.
+
+  Base is a cool, quiet grey; ink is a deep slate. The one brand colour is a deep
+  teal used for actions, focus and the live lane. Status colours each mean one thing
+  and always appear with a text label, never on their own.
+
+  Radii follow hierarchy: controls are tightest, cards a little softer, overlays softest.
+*/
+:root {
+  color-scheme: light;
+
+  --paper: #f3f5f7;
+  --surface: #ffffff;
+  --ink: #16202a;
+  --ink-2: #5b6672;
+  --ink-3: #8a94a0;
+  --line: #dee3e8;
+  --line-strong: #c9d0d8;
+  --hover: #eaeef2;
+
+  --brand: #0b6e69;
+  --brand-strong: #075753;
+  --brand-fg: #ffffff;
+  --brand-soft: #e1f1ef;
+
+  /* status: one meaning each */
+  --st-live: #1d8a4e;
+  --st-live-soft: #e3f4ea;
+  --st-warn: #a8670f;
+  --st-warn-soft: #fbf0dc;
+  --st-error: #c4383a;
+  --st-error-soft: #fbe6e6;
+  --st-paused: #66707c;
+  --st-paused-soft: #eceff2;
+  --st-info: #2c66c9;
+  --st-info-soft: #e4ecfa;
+
+  --radius-control: 6px;
+  --radius-card: 10px;
+  --radius-overlay: 14px;
+
+  /* shadcn/ui variables mapped onto the tokens above */
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --popover: var(--surface);
+  --popover-foreground: var(--ink);
+  --primary: var(--brand);
+  --primary-foreground: var(--brand-fg);
+  --secondary: var(--hover);
+  --secondary-foreground: var(--ink);
+  --muted: var(--hover);
+  --muted-foreground: var(--ink-2);
+  --accent: var(--hover);
+  --accent-foreground: var(--ink);
+  --destructive: var(--st-error);
+  --border: var(--line);
+  --input: var(--line-strong);
+  --ring: var(--brand);
+  --radius: var(--radius-card);
+
+  --sidebar: var(--surface);
+  --sidebar-foreground: var(--ink);
+  --sidebar-primary: var(--brand);
+  --sidebar-primary-foreground: var(--brand-fg);
+  --sidebar-accent: var(--hover);
+  --sidebar-accent-foreground: var(--ink);
+  --sidebar-border: var(--line);
+  --sidebar-ring: var(--brand);
+
+  --chart-1: var(--brand);
+  --chart-2: var(--st-info);
+  --chart-3: var(--st-warn);
+  --chart-4: var(--st-error);
+  --chart-5: var(--st-paused);
+}
+
+@theme inline {
+  --font-sans: "IBM Plex Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-soft: var(--brand-soft);
+
+  --color-live: var(--st-live);
+  --color-live-soft: var(--st-live-soft);
+  --color-warn: var(--st-warn);
+  --color-warn-soft: var(--st-warn-soft);
+  --color-error: var(--st-error);
+  --color-error-soft: var(--st-error-soft);
+  --color-paused: var(--st-paused);
+  --color-paused-soft: var(--st-paused-soft);
+  --color-info: var(--st-info);
+  --color-info-soft: var(--st-info-soft);
+
+  --radius-sm: var(--radius-control);
+  --radius-md: var(--radius-control);
+  --radius-lg: var(--radius-card);
+  --radius-xl: var(--radius-overlay);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    font-feature-settings: "ss02" 1;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  /* numbers in tables and counters line up */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* The lane: dashed markings that run once when a feed lane first appears. */
+@keyframes lane-run {
+  from {
+    background-position-x: -112px;
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    background-position-x: 0;
+    opacity: 1;
+  }
+}
+.lane-dashes {
+  animation: lane-run 1.2s cubic-bezier(0.2, 0.7, 0.2, 1) 1 both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lane-dashes {
+    animation: none;
+  }
+}

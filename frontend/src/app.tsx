@@ -1,0 +1,122 @@
+import { createBrowserRouter, Link, Outlet, RouterProvider } from "react-router";
+import { AppSidebar } from "@/components/app-sidebar";
+import { ChangeProvider, useChange } from "@/components/change-dialog";
+import { EmptyState } from "@/components/page";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { Toaster } from "@/components/ui/sonner";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { workspaceState } from "@/domain/effective";
+import { FeedDetailPage } from "@/pages/feed-detail";
+import { FeedsPage } from "@/pages/feeds";
+import { IssuesPage } from "@/pages/issues";
+import { OverviewPage } from "@/pages/overview";
+import { RunsPage } from "@/pages/runs";
+import { SettingsPage } from "@/pages/settings";
+import { ShopsPage } from "@/pages/shops";
+import { StoreProvider, useStore } from "@/state/store";
+
+function WorkspaceBanner() {
+  const { settings } = useStore();
+  const request = useChange();
+  const ws = workspaceState(settings.workspace);
+  if (ws.status === "on") return null;
+
+  const suspended = settings.workspace.suspended;
+  return (
+    <div role="status" className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-paused-soft px-4 py-2.5 md:px-8">
+      <p className="text-ink">
+        <span className="font-medium">{suspended ? "Workspace suspended by the platform." : "Workspace paused."}</span>{" "}
+        <span className="text-ink-2">
+          {suspended
+            ? "Contact support to lift it. Imports, feed deliveries and Janus actions are stopped."
+            : "Imports, feed deliveries and Janus actions are stopped until you resume it."}
+        </span>
+      </p>
+      {!suspended && (
+        <Button
+          size="sm"
+          onClick={() =>
+            request({
+              action: { type: "workspace/setPaused", paused: false },
+              title: "Resume workspace?",
+              confirmLabel: "Resume workspace",
+              done: "Workspace resumed",
+            })
+          }
+        >
+          Resume workspace
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function Layout() {
+  const { settings, scope } = useStore();
+  const scopeName = scope === "all" ? "All shops" : settings.shops.find((s) => s.id === scope)?.name;
+
+  return (
+    <SidebarProvider>
+      <AppSidebar />
+      <SidebarInset className="bg-paper">
+        <div className="sticky top-0 z-20 bg-paper/95 backdrop-blur supports-[backdrop-filter]:bg-paper/80">
+          <div className="flex h-12 items-center gap-2 border-b border-line px-4 md:px-8">
+            <SidebarTrigger className="-ml-1.5" />
+            <Separator orientation="vertical" className="mx-1 data-[orientation=vertical]:h-4" />
+            <span className="text-ink-2">
+              {settings.workspace.name}
+              <span className="px-1.5 text-ink-3">/</span>
+              <span className="text-ink">{scopeName}</span>
+            </span>
+          </div>
+          <WorkspaceBanner />
+        </div>
+        <div className="mx-auto w-full max-w-[1240px] px-4 py-7 md:px-8 md:py-9">
+          <Outlet />
+        </div>
+      </SidebarInset>
+    </SidebarProvider>
+  );
+}
+
+function NotFound() {
+  return (
+    <EmptyState title="There's no page here">
+      <Link to="/" className="text-brand underline-offset-4 hover:underline">
+        Go to the overview
+      </Link>
+    </EmptyState>
+  );
+}
+
+const router = createBrowserRouter([
+  {
+    path: "/",
+    element: <Layout />,
+    children: [
+      { index: true, element: <OverviewPage /> },
+      { path: "shops", element: <ShopsPage /> },
+      { path: "feeds", element: <FeedsPage /> },
+      { path: "feeds/:feedId", element: <FeedDetailPage /> },
+      { path: "issues", element: <IssuesPage /> },
+      { path: "runs", element: <RunsPage /> },
+      { path: "settings", element: <SettingsPage /> },
+      { path: "*", element: <NotFound /> },
+    ],
+  },
+]);
+
+export function App() {
+  return (
+    <StoreProvider>
+      <TooltipProvider delayDuration={200}>
+        <ChangeProvider>
+          <RouterProvider router={router} />
+        </ChangeProvider>
+        <Toaster position="bottom-right" />
+      </TooltipProvider>
+    </StoreProvider>
+  );
+}
