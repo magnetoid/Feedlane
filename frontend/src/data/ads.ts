@@ -86,7 +86,7 @@ function generateProducts(plan: CampaignPlan, size: number): ProductShare[] {
     rand,
   ).slice(0, size - placed.length);
 
-  const ranked: { key: string; sold: number }[] = rest.map((v) => ({ key: v.key, sold: 0.5 + rand() }));
+  const ranked: { key: string; sold: number }[] = rest.map((v) => ({ key: v.key, sold: 0.25 + 1.5 * rand() }));
   for (const p of [...placed].sort((a, b) => a.rank - b.rank)) ranked.splice(p.rank, 0, { key: p.key, sold: p.sold });
 
   const weights = ranked.map((r, i) => ({ key: r.key, spend: 1 / (i + 1) ** 0.85, sales: (1 / (i + 1) ** 0.85) * r.sold }));

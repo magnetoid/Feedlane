@@ -4,9 +4,9 @@ import { catalogFor } from "@/data/catalog";
 import { googleExport, initialChannel } from "@/data/channel";
 import { initialRules } from "@/data/rulesets";
 import { SNAPSHOTS, snapshotCatalog } from "@/data/runs";
-import { adProblem, adReach, dailyTotals, periods, productResults, roas, totals } from "./ads";
+import { adProblem, adReach, adResultOf, dailyTotals, periods, productResults, roas, totals, withAdResults } from "./ads";
 import { CHANNEL_ISSUES, googleResults } from "./channel";
-import { buildFeed } from "./rules";
+import { buildFeed, insertRule, type Rule } from "./rules";
 import { publishedRuleset } from "./rulesets";
 import { assessRun } from "./runs";
 
@@ -154,5 +154,39 @@ describe("feed tools for ads", () => {
   it("leaves the Walmart pilot list as it was", () => {
     const walmart = buildFeed(catalogFor("shop-ib"), publishedRuleset(rules, "feed-ib-walmart").rules, "walmart-us");
     expect(walmart.counts.eligible).toBe(412);
+  });
+});
+
+describe("ad results as a field", () => {
+  const m = (spend: number, sales: number, orders: number) => ({ spend, sales, orders, clicks: 0, impressions: 0 });
+
+  it("sorts a product by its return and orders", () => {
+    expect(adResultOf(m(0, 0, 0))).toBeUndefined();
+    expect(adResultOf(m(40, 220, 9))).toBe("top-seller");
+    expect(adResultOf(m(40, 220, 3))).toBe("steady");
+    expect(adResultOf(m(40, 60, 4))).toBe("low-return");
+    expect(adResultOf(m(10, 12, 1))).toBe("steady");
+  });
+
+  const google = productResults(campaigns.filter((c) => c.feedId === "feed-ib-google"), 30);
+  const catalog = withAdResults(catalogFor("shop-ib"), google);
+
+  it("fills the field for advertised products only", () => {
+    const filled = catalog.filter((v) => v.fields.adResults);
+    expect(filled).toHaveLength(google.length);
+    const count = (result: string) => filled.filter((v) => v.fields.adResults === result).length;
+    expect(count("top-seller")).toBeGreaterThan(5);
+    expect(count("low-return")).toBeGreaterThan(5);
+    expect(catalogFor("shop-ib").every((v) => v.fields.adResults === "")).toBe(true);
+  });
+
+  it("a label rule on it changes labels, and nothing a channel checks", () => {
+    const published = publishedRuleset(rules, "feed-ib-google").rules;
+    const label: Rule = { id: "ads-label", kind: "field", attribute: "custom_label_2", from: "adResults" };
+    const before = buildFeed(catalog, published, "google-merchant");
+    const after = buildFeed(catalog, insertRule(published, label), "google-merchant");
+    expect(after.counts).toEqual(before.counts);
+    expect(adReach(after).labels[2].set).toBe(google.filter((p) => after.byKey.get(p.key)?.status !== "invalid").length);
+    expect(adReach(after).labels[2].values.map((v) => v.value).sort()).toEqual(["low-return", "steady", "top-seller"]);
   });
 });

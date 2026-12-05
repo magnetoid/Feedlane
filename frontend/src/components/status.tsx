@@ -1,6 +1,7 @@
 import type { RunStatus, Severity } from "@/data/sample";
 import type { PromotionStatus } from "@/data/promotions";
 import type { AdProblem, CampaignStatus } from "@/domain/ads";
+import type { Listing, ListingState } from "@/domain/products";
 import type { OfferStatus } from "@/domain/rules";
 import type { RulesetStatus } from "@/domain/rulesets";
 import type { Effective, EffectiveStatus, PluginStage } from "@/domain/types";
@@ -166,4 +167,19 @@ const PROMOTION: Record<PromotionStatus, { label: string; tone: string }> = {
 /** A Merchant Center promotion's state as Google reports it. */
 export function PromotionPill({ status }: { status: PromotionStatus }) {
   return <Pill tone={PROMOTION[status].tone}>{PROMOTION[status].label}</Pill>;
+}
+
+const LISTING: Record<ListingState, string> = {
+  live: "bg-live-soft text-live",
+  waiting: "bg-info-soft text-info",
+  problem: "bg-error-soft text-error",
+  fails: "bg-error-soft text-error",
+  leaving: "bg-warn-soft text-warn",
+  "left-out": "bg-paused-soft text-ink-2",
+  stopped: "bg-paused-soft text-paused",
+};
+
+/** Where a product stands in one channel. */
+export function ListingPill({ listing }: { listing: Listing }) {
+  return <Pill tone={LISTING[listing.state]}>{listing.label}</Pill>;
 }

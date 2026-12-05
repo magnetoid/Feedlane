@@ -7,7 +7,10 @@ import { AdProblemPill, CampaignPill, StagePill } from "@/components/status";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { sampleCampaigns } from "@/data/ads";
 import {
+  AD_RESULT_LABEL,
+  AD_RESULT_LIMITS,
   adProblem,
+  adResultOf,
   dailyTotals,
   periods,
   productResults,
@@ -103,6 +106,7 @@ export function AdvertisingPage() {
   const shownProducts = (productFilter === "problems" ? withProblems : products).slice(0, TOP);
 
   const period = RANGES.find((r) => r.value === range)!.label.toLowerCase();
+  const googleFeedId = campaigns.find((c) => c.plugin === "google-ads")?.feedId ?? feeds.find((f) => f.destination === "google-merchant")?.id;
   const scopeName = scope === "all" ? "your shops" : shops[0]?.name;
 
   return (
@@ -227,11 +231,21 @@ export function AdvertisingPage() {
                 <ProductTable rows={shownProducts} multiFeed={new Set(products.map((p) => p.feedId)).size > 1} />
               )}
             </Panel>
-            {products.length > TOP && productFilter === "all" && (
-              <p className="mt-2 text-xs text-ink-2">
-                The {TOP} with the most spend, of {plural(products.length, "advertised offer")}.
-              </p>
-            )}
+            <p className="mt-2 text-xs text-ink-2">
+              {products.length > TOP && productFilter === "all" && <>The {TOP} with the most spend, of {plural(products.length, "advertised offer")}. </>}
+              A top seller returns {AD_RESULT_LIMITS.topReturn}× or better with {AD_RESULT_LIMITS.topOrders} or more orders; low
+              return is under {AD_RESULT_LIMITS.lowReturn}× on ${AD_RESULT_LIMITS.lowSpend} or more of spend.
+              {googleFeedId && (
+                <>
+                  {" "}
+                  A Google feed's{" "}
+                  <Link to={`/feeds/${googleFeedId}?tab=ads`} className="text-brand underline-offset-4 hover:underline">
+                    Ads tab
+                  </Link>{" "}
+                  can put each product's result in a custom label for bidding.
+                </>
+              )}
+            </p>
           </Section>
 
           <AdChannels shops={shops} />
@@ -339,6 +353,7 @@ function ProductTable({ rows, multiFeed }: { rows: ProductRow[]; multiFeed: bool
           <TableHead className="text-right">Sales</TableHead>
           <TableHead className="text-right">Return</TableHead>
           <TableHead className="text-right">Orders</TableHead>
+          <TableHead>Result</TableHead>
           <TableHead className="pr-5">Problem now</TableHead>
         </TableRow>
       </TableHeader>
@@ -358,6 +373,7 @@ function ProductTable({ rows, multiFeed }: { rows: ProductRow[]; multiFeed: bool
             <TableCell className="tabular text-right">{money(p.sales)}</TableCell>
             <TableCell className="tabular text-right">{times(roas(p))}</TableCell>
             <TableCell className="tabular text-right">{num(Math.round(p.orders))}</TableCell>
+            <TableCell className="text-ink-2">{AD_RESULT_LABEL[adResultOf(p) ?? "steady"]}</TableCell>
             <TableCell className={cn("pr-5 whitespace-normal", p.problem && "min-w-64")}>
               {p.problem ? (
                 <div className="space-y-1">

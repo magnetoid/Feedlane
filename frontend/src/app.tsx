@@ -14,6 +14,7 @@ import { FeedDetailPage } from "@/pages/feed-detail";
 import { FeedsPage } from "@/pages/feeds";
 import { IssuesPage } from "@/pages/issues";
 import { OverviewPage } from "@/pages/overview";
+import { ProductsPage } from "@/pages/products";
 import { RunsPage } from "@/pages/runs";
 import { SettingsPage } from "@/pages/settings";
 import { ShopsPage } from "@/pages/shops";
@@ -104,6 +105,7 @@ const router = createBrowserRouter([
       { path: "shops", element: <ShopsPage /> },
       { path: "feeds", element: <FeedsPage /> },
       { path: "feeds/:feedId", element: <FeedDetailPage /> },
+      { path: "products", element: <ProductsPage /> },
       { path: "issues", element: <IssuesPage /> },
       { path: "approvals", element: <ApprovalsPage /> },
       { path: "runs", element: <RunsPage /> },

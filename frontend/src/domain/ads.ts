@@ -1,4 +1,5 @@
 import type { ChannelIssueType, ChannelItem } from "./channel";
+import type { SourceVariant } from "./catalog";
 import type { BuiltOffer, FeedBuild } from "./rules";
 import type { DropReason } from "./runs";
 import type { PluginId } from "./types";
@@ -243,4 +244,38 @@ export function adReach(build: FeedBuild): AdReach {
     };
   });
   return { sent: sent.length, adsAndFree: sent.length - freeOnly, freeOnly, notSent: build.counts.invalid, labels };
+}
+
+/* ---------- Ad results as a field rules can use ---------- */
+
+export type AdResult = "top-seller" | "low-return" | "steady";
+
+/** A top seller returns at least 5× with 5 or more orders; low return is under 2× on $15 or more of spend. */
+export const AD_RESULT_LIMITS = { topReturn: 5, topOrders: 5, lowReturn: 2, lowSpend: 15 };
+
+export const AD_RESULT_LABEL: Record<AdResult, string> = {
+  "top-seller": "Top seller",
+  "low-return": "Low return",
+  steady: "Steady",
+};
+
+/** How a product's ads did over a period, or undefined when nothing was spent on it. */
+export function adResultOf(m: AdMetrics, limits = AD_RESULT_LIMITS): AdResult | undefined {
+  if (m.spend <= 0) return undefined;
+  const r = m.sales / m.spend;
+  if (r >= limits.topReturn && Math.round(m.orders) >= limits.topOrders) return "top-seller";
+  if (m.spend >= limits.lowSpend && r < limits.lowReturn) return "low-return";
+  return "steady";
+}
+
+/**
+ * The catalog with each advertised product's ad result in its adResults field, so feed rules
+ * can use it like any shop field: a custom label for bidding, say.
+ */
+export function withAdResults(catalog: SourceVariant[], results: ProductAdResult[]): SourceVariant[] {
+  const byKey = new Map(results.map((r) => [r.key, adResultOf(r)]));
+  return catalog.map((v) => {
+    const result = byKey.get(v.key);
+    return result ? { ...v, fields: { ...v.fields, adResults: result } } : v;
+  });
 }

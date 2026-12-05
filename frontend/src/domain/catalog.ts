@@ -26,7 +26,8 @@ export type SourceField =
   | "image"
   | "permalink"
   | "condition"
-  | "tags";
+  | "tags"
+  | "adResults";
 
 export interface SourceVariant {
   key: string;
@@ -62,6 +63,8 @@ export const SOURCE_FIELDS: Record<SourceField, { path: string; label: string }>
   permalink: { path: "variant.permalink", label: "Product page URL" },
   condition: { path: "product.attributes.condition", label: "Condition" },
   tags: { path: "product.tags", label: "Tags" },
+  // Not from the shop: how the product's ads did, read from the ad account the feed's ads plugin connects.
+  adResults: { path: "feedlane.ad_results", label: "Ad results, last 30 days" },
 };
 
 export const SOURCE_FIELD_IDS = Object.keys(SOURCE_FIELDS) as SourceField[];

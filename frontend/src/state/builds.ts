@@ -1,5 +1,7 @@
+import { sampleCampaigns } from "@/data/ads";
 import { catalogFor } from "@/data/catalog";
 import { snapshotCatalog } from "@/data/runs";
+import { productResults, withAdResults } from "@/domain/ads";
 import type { SourceVariant } from "@/domain/catalog";
 import { buildFeed, type FeedBuild, type Rule } from "@/domain/rules";
 import { publishedRuleset } from "@/domain/rulesets";
@@ -12,9 +14,22 @@ import { useStore } from "./store";
   edited, so builds are cached by the rules array itself.
 */
 
-/** The source catalog a feed builds from: the sample import, or a newer one its latest version used. */
+const sources = new Map<string, SourceVariant[]>();
+
+/**
+ * The source catalog a feed builds from: the sample import, or a newer one its latest version
+ * used, with the last 30 days of results from the campaigns advertising the feed's offers.
+ */
 export function sourceFor(feed: Feed): SourceVariant[] {
-  return feed.sourceSnapshot ? snapshotCatalog(feed.sourceSnapshot) : catalogFor(feed.shopId);
+  const key = `${feed.id}:${feed.sourceSnapshot ?? ""}`;
+  let source = sources.get(key);
+  if (!source) {
+    const imported = feed.sourceSnapshot ? snapshotCatalog(feed.sourceSnapshot) : catalogFor(feed.shopId);
+    const campaigns = sampleCampaigns().filter((c) => c.feedId === feed.id);
+    source = campaigns.length ? withAdResults(imported, productResults(campaigns, 30)) : imported;
+    sources.set(key, source);
+  }
+  return source;
 }
 
 const cache = new WeakMap<Rule[], Map<string, FeedBuild>>();

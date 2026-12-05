@@ -1,4 +1,4 @@
-import { CircleAlert, History, LayoutGrid, ListChecks, ListTree, Megaphone, Settings2, Store } from "lucide-react";
+import { CircleAlert, History, LayoutGrid, ListChecks, ListTree, Megaphone, Package, Settings2, Store } from "lucide-react";
 import { NavLink, useLocation } from "react-router";
 import {
   Sidebar,
@@ -26,6 +26,7 @@ const NAV = [
   { to: "/", label: "Overview", icon: LayoutGrid, end: true },
   { to: "/shops", label: "Shops", icon: Store },
   { to: "/feeds", label: "Feeds", icon: ListTree },
+  { to: "/products", label: "Products", icon: Package },
   { to: "/issues", label: "Issues", icon: CircleAlert },
   { to: "/approvals", label: "Approvals", icon: ListChecks },
   { to: "/runs", label: "Run history", icon: History },
