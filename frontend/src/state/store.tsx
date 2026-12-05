@@ -1,28 +1,31 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useState, type ReactNode } from "react";
 import { initialChannel } from "@/data/channel";
 import { initialRules } from "@/data/rulesets";
-import { initialSettings } from "@/data/sample";
+import { initialSettings, RUNS } from "@/data/sample";
 import { applyChannel, type ChannelAction, type ChannelState } from "@/domain/channel";
 import { applySettings, type SettingsAction } from "@/domain/reducer";
 import { applyRules as applyRulesAction, type RulesAction, type RulesState } from "@/domain/rulesets";
-import type { Feed, SettingsState, Shop } from "@/domain/types";
+import { applyRuns as applyRunsAction, initialRunsState, sourceSnapshotOf, type RunsAction, type RunsState } from "@/domain/runs";
+import type { Feed, Run, SettingsState, Shop } from "@/domain/types";
 
 /*
   Browser-side store standing in for the Django API. The settings switches, the rule
-  versions and approvals, channel actions (imported exports, Walmart resubmissions) and
-  the change history persist in localStorage. Feed counts, issues and offers are rebuilt
-  from the sample catalog on each load.
+  versions and approvals, channel actions (imported exports, Walmart resubmissions),
+  decisions on held runs and the change history persist in localStorage. Feed counts,
+  issues and offers are rebuilt from the sample catalog on each load.
 */
 
 const SETTINGS_KEY = "feedlane.settings.v1";
 const RULES_KEY = "feedlane.rules.v1";
 const CHANNEL_KEY = "feedlane.channel.v1";
+const RUNS_KEY = "feedlane.runs.v1";
 const SCOPE_KEY = "feedlane.scope.v1";
 export const ACTOR = "You";
 
 type SettingsMsg = { kind: "apply"; action: SettingsAction; at: string } | { kind: "reset" };
 type RulesMsg = { kind: "apply"; action: RulesAction; at: string } | { kind: "reset" };
 type ChannelMsg = { kind: "apply"; action: ChannelAction; at: string } | { kind: "reset" };
+type RunsMsg = { kind: "apply"; action: RunsAction; at: string } | { kind: "reset" };
 
 function settingsReducer(state: SettingsState, msg: SettingsMsg): SettingsState {
   if (msg.kind === "reset") return initialSettings();
@@ -37,6 +40,11 @@ function rulesReducer(state: RulesState, msg: RulesMsg): RulesState {
 function channelReducer(state: ChannelState, msg: ChannelMsg): ChannelState {
   if (msg.kind === "reset") return initialChannel();
   return applyChannel(state, msg.action, { at: msg.at, actor: ACTOR });
+}
+
+function runsReducer(state: RunsState, msg: RunsMsg): RunsState {
+  if (msg.kind === "reset") return initialRunsState();
+  return applyRunsAction(state, msg.action, { at: msg.at, actor: ACTOR });
 }
 
 type SavedSettings = {
@@ -96,6 +104,23 @@ function loadChannel(): ChannelState {
   return initialChannel();
 }
 
+function loadRuns(): RunsState {
+  try {
+    const raw = localStorage.getItem(RUNS_KEY);
+    if (raw) return JSON.parse(raw) as RunsState;
+  } catch {
+    // fall through to no decisions
+  }
+  return initialRunsState();
+}
+
+/** Every run, newest first: the sample history, runs rule approvals started, and runs started here, with decisions on held runs. */
+function mergeRuns(rules: RulesState, runs: RunsState): Run[] {
+  return [...runs.runs, ...rules.runs, ...RUNS]
+    .map((r) => (runs.decisions[r.id] ? { ...r, decision: runs.decisions[r.id] } : r))
+    .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt));
+}
+
 interface Store {
   settings: SettingsState;
   apply: (action: SettingsAction) => void;
@@ -105,7 +130,10 @@ interface Store {
   applyRules: (action: RulesAction) => void;
   channel: ChannelState;
   applyChannel: (action: ChannelAction) => void;
-  /** Restore the sample settings, rules and channel state. */
+  /** Every run, newest first. */
+  runs: Run[];
+  applyRuns: (action: RunsAction) => void;
+  /** Restore the sample settings, rules, channel state and run decisions. */
   reset: () => void;
   /** "all" or a shop id; filters the dashboard to one shop. */
   scope: string;
@@ -118,6 +146,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [settings, dispatchSettings] = useReducer(settingsReducer, undefined, loadSettings);
   const [rules, dispatchRules] = useReducer(rulesReducer, undefined, loadRules);
   const [channel, dispatchChannel] = useReducer(channelReducer, undefined, loadChannel);
+  const [runsState, dispatchRuns] = useReducer(runsReducer, undefined, loadRuns);
   const [scope, setScopeState] = useState<string>(() => localStorage.getItem(SCOPE_KEY) ?? "all");
 
   useEffect(() => {
@@ -132,6 +161,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(CHANNEL_KEY, JSON.stringify(channel));
   }, [channel]);
 
+  useEffect(() => {
+    localStorage.setItem(RUNS_KEY, JSON.stringify(runsState));
+  }, [runsState]);
+
+  const runs = useMemo(() => mergeRuns(rules, runsState), [rules, runsState]);
+  // Each feed builds from the import its latest published version came from.
+  const shown = useMemo<SettingsState>(
+    () => ({
+      ...settings,
+      feeds: settings.feeds.map((f) => {
+        const sourceSnapshot = sourceSnapshotOf(runs, f.id);
+        return sourceSnapshot ? { ...f, sourceSnapshot } : f;
+      }),
+    }),
+    [settings, runs],
+  );
+
   const setScope = useCallback((next: string) => {
     setScopeState(next);
     localStorage.setItem(SCOPE_KEY, next);
@@ -139,22 +185,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<Store>(
     () => ({
-      settings,
+      settings: shown,
       apply: (action) => dispatchSettings({ kind: "apply", action, at: new Date().toISOString() }),
       preview: (action) => applySettings(settings, action),
       rules,
       applyRules: (action) => dispatchRules({ kind: "apply", action, at: new Date().toISOString() }),
       channel,
       applyChannel: (action) => dispatchChannel({ kind: "apply", action, at: new Date().toISOString() }),
+      runs,
+      applyRuns: (action) => dispatchRuns({ kind: "apply", action, at: new Date().toISOString() }),
       reset: () => {
         dispatchSettings({ kind: "reset" });
         dispatchRules({ kind: "reset" });
         dispatchChannel({ kind: "reset" });
+        dispatchRuns({ kind: "reset" });
       },
       scope: scope === "all" || settings.shops.some((s) => s.id === scope) ? scope : "all",
       setScope,
     }),
-    [settings, rules, channel, scope, setScope],
+    [settings, shown, rules, channel, runs, scope, setScope],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, Sele
 import { effectiveShop, workspaceState } from "@/domain/effective";
 import { usePublishedBuilds } from "@/state/builds";
 import { useChannelResultsMap } from "@/state/channel";
+import { useHeldRuns } from "@/state/runs";
 import { useScoped, useStore } from "@/state/store";
 import { Logo } from "./logo";
 import { StatusPill } from "./status";
@@ -40,6 +41,7 @@ export function AppSidebar() {
   const errorCount =
     feeds.flatMap((f) => builds.get(f.id)!.issues).filter((i) => i.severity === "error").length +
     feeds.flatMap((f) => channel.get(f.id)!.groups).filter((g) => g.type.severity === "error").length;
+  const heldCount = useHeldRuns(feeds).length;
   const waiting = rules.rulesets.filter((r) => r.status === "pending" && feedIds.has(r.feedId)).length;
 
   const isActive = (to: string, end?: boolean) => (end ? pathname === to : pathname.startsWith(to));
@@ -92,6 +94,11 @@ export function AppSidebar() {
                   {item.to === "/issues" && errorCount > 0 && (
                     <SidebarMenuBadge className="text-error" aria-label={`${errorCount} kinds of error`}>
                       {errorCount}
+                    </SidebarMenuBadge>
+                  )}
+                  {item.to === "/runs" && heldCount > 0 && (
+                    <SidebarMenuBadge className="text-warn" aria-label={`${heldCount} held ${heldCount === 1 ? "run" : "runs"} to review`}>
+                      {heldCount}
                     </SidebarMenuBadge>
                   )}
                   {item.to === "/approvals" && waiting > 0 && (

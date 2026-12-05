@@ -5,8 +5,10 @@ import type { Feed } from "@/domain/types";
 import { timeAgo } from "@/lib/format";
 import { feedCounts, latestArtifact, usePublishedBuild, useRuns } from "@/state/builds";
 import { useChannelResults } from "@/state/channel";
+import { useHeldRun } from "@/state/runs";
 import { useStore } from "@/state/store";
 import { FeedLane } from "./feed-lane";
+import { HeldNotice } from "./held-run";
 import { Panel } from "./page";
 import { EffectiveState } from "./status";
 
@@ -29,6 +31,7 @@ export function FeedCard({ feed }: { feed: Feed }) {
   const artifact = latestArtifact(feed, useRuns());
   const open = openRuleset(rules, feed.id);
   const channel = useChannelResults(feed);
+  const held = useHeldRun(feed);
 
   return (
     <Panel className="p-5">
@@ -57,6 +60,7 @@ export function FeedCard({ feed }: { feed: Feed }) {
         </div>
       </div>
       <FeedLane counts={feedCounts(feed, build)} channel={channel} effective={eff} />
+      {held && <HeldNotice held={held} className="mt-4" />}
       {eff.status !== "on" && (
         <p className="mt-4 rounded-md bg-paused-soft px-3 py-2 text-ink-2">
           <span className="font-medium text-ink">{eff.reason}.</span> {stoppedNote(feed)}

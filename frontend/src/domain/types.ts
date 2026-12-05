@@ -84,6 +84,11 @@ export interface Feed {
   version: number;
   lastGeneratedAt: string;
   lastFetchedAt?: string;
+  /**
+   * The source import the feed builds from, when it isn't the sample's. It moves forward
+   * only when a version built from a newer import is published.
+   */
+  sourceSnapshot?: string;
 }
 
 export type Severity = "error" | "warning";
@@ -101,6 +106,10 @@ export interface Run {
   version?: number;
   offers: number;
   note?: string;
+  /** The source import the run built from, when it isn't the sample's. */
+  snapshot?: string;
+  /** For a held run: what someone decided about it. */
+  decision?: { decision: "published" | "kept"; by: string; at: string; version?: number };
 }
 
 export interface AuditEntry {

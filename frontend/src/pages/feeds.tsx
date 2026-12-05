@@ -10,6 +10,7 @@ import { openRuleset } from "@/domain/rulesets";
 import { num, timeAgo } from "@/lib/format";
 import { feedCounts, latestArtifact, usePublishedBuilds, useRuns } from "@/state/builds";
 import { useChannelResultsMap } from "@/state/channel";
+import { useHeldRuns } from "@/state/runs";
 import { useScoped, useStore } from "@/state/store";
 
 export function FeedsPage() {
@@ -17,6 +18,7 @@ export function FeedsPage() {
   const { feeds } = useScoped();
   const builds = usePublishedBuilds(feeds);
   const channel = useChannelResultsMap(feeds);
+  const held = useHeldRuns(feeds);
   const runs = useRuns();
 
   return (
@@ -49,6 +51,7 @@ export function FeedsPage() {
                 const artifact = latestArtifact(feed, runs);
                 const open = openRuleset(rules, feed.id);
                 const onChannel = channelSummary(channel.get(feed.id)!);
+                const hold = held.find((h) => h.feed.id === feed.id);
                 return (
                   <TableRow key={feed.id}>
                     <TableCell className="py-3 pl-5">
@@ -95,6 +98,11 @@ export function FeedsPage() {
                     <TableCell className="pr-5 text-right">
                       <div>{timeAgo(artifact.generatedAt)}</div>
                       <div className="tabular text-xs text-ink-2">version {artifact.version}</div>
+                      {hold && (
+                        <Link to={`/feeds/${feed.id}?tab=runs`} className="text-xs text-warn underline-offset-4 hover:underline">
+                          Run held {timeAgo(hold.run.startedAt)}
+                        </Link>
+                      )}
                     </TableCell>
                   </TableRow>
                 );

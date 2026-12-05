@@ -1,12 +1,14 @@
 import { Link } from "react-router";
 import { channelAnchor } from "@/components/channel-results";
 import { FeedCard } from "@/components/feed-card";
+import { holdSummary } from "@/components/held-run";
 import { EmptyState, PageHeader, Panel, Section } from "@/components/page";
 import { RunPill, SeverityPill } from "@/components/status";
 import { effectiveFeed } from "@/domain/effective";
 import { plural, timeAgo } from "@/lib/format";
 import { usePublishedBuilds, useRuns } from "@/state/builds";
 import { useChannelResultsMap } from "@/state/channel";
+import { useHeldRuns } from "@/state/runs";
 import { useScoped, useStore } from "@/state/store";
 
 export function OverviewPage() {
@@ -14,6 +16,7 @@ export function OverviewPage() {
   const { shops, feeds, feedIds, scope } = useScoped();
   const builds = usePublishedBuilds(feeds);
   const channel = useChannelResultsMap(feeds);
+  const held = useHeldRuns(feeds);
 
   const live = feeds.filter((f) => effectiveFeed(settings, f.id).status === "on").length;
   const lastSync = shops.map((s) => s.lastSyncedAt).sort().at(-1);
@@ -81,11 +84,27 @@ export function OverviewPage() {
           }
         >
           <Panel>
-            {issues.length === 0 ? (
+            {issues.length === 0 && held.length === 0 ? (
               <p className="p-5 text-ink-2">Nothing needs attention.</p>
             ) : (
               <ul className="divide-y divide-line">
-                {issues.slice(0, 5).map((issue) => (
+                {held.map((h) => (
+                  <li key={h.run.id}>
+                    <Link
+                      to={`/feeds/${h.feed.id}?tab=runs`}
+                      className="flex items-start gap-3 px-5 py-3 transition-colors hover:bg-paper focus-visible:bg-paper focus-visible:outline-none"
+                    >
+                      <RunPill status="held" />
+                      <span className="min-w-0">
+                        <span className="block font-medium text-ink">Run held: {holdSummary(h).replace(/\.$/, "")}</span>
+                        <span className="text-xs text-ink-2">
+                          {h.feed.name}, {timeAgo(h.run.startedAt)}. Version {h.live.version} stays live.
+                        </span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+                {issues.slice(0, Math.max(0, 5 - held.length)).map((issue) => (
                   <li key={issue.key}>
                     <Link
                       to={`/issues#${issue.anchor}`}

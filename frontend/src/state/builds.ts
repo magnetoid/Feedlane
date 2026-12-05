@@ -1,5 +1,6 @@
 import { catalogFor } from "@/data/catalog";
-import { RUNS } from "@/data/sample";
+import { snapshotCatalog } from "@/data/runs";
+import type { SourceVariant } from "@/domain/catalog";
 import { buildFeed, type FeedBuild, type Rule } from "@/domain/rules";
 import { publishedRuleset } from "@/domain/rulesets";
 import type { Feed, FeedCounts, Run } from "@/domain/types";
@@ -7,17 +8,23 @@ import { useStore } from "./store";
 
 /*
   Feed builds: the rules engine run over a shop's catalog. A build depends only on the
-  feed and its rules, and rule lists are replaced rather than edited, so builds are cached
-  by the rules array itself.
+  feed, the import it builds from and its rules, and rule lists are replaced rather than
+  edited, so builds are cached by the rules array itself.
 */
+
+/** The source catalog a feed builds from: the sample import, or a newer one its latest version used. */
+export function sourceFor(feed: Feed): SourceVariant[] {
+  return feed.sourceSnapshot ? snapshotCatalog(feed.sourceSnapshot) : catalogFor(feed.shopId);
+}
 
 const cache = new WeakMap<Rule[], Map<string, FeedBuild>>();
 
 export function buildFor(feed: Feed, rules: Rule[]): FeedBuild {
   let byFeed = cache.get(rules);
   if (!byFeed) cache.set(rules, (byFeed = new Map()));
-  let build = byFeed.get(feed.id);
-  if (!build) byFeed.set(feed.id, (build = buildFeed(catalogFor(feed.shopId), rules, feed.destination)));
+  const key = `${feed.id}:${feed.sourceSnapshot ?? ""}`;
+  let build = byFeed.get(key);
+  if (!build) byFeed.set(key, (build = buildFeed(sourceFor(feed), rules, feed.destination)));
   return build;
 }
 
@@ -38,10 +45,9 @@ export function feedCounts(_feed: Feed, build: FeedBuild): FeedCounts {
   return { source, eligible, valid, warnings, published: valid };
 }
 
-/** Sample runs plus the ones rule approvals started, newest first. */
+/** Every run, newest first: sample runs, ones rule approvals started and ones started here. */
 export function useRuns(): Run[] {
-  const { rules } = useStore();
-  return [...rules.runs, ...RUNS].sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt));
+  return useStore().runs;
 }
 
 /** The feed version currently published, and when it was generated. */

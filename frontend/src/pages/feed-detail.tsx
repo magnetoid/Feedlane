@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { useChange } from "@/components/change-dialog";
 import { DELIVERY_LABEL, stoppedNote } from "@/components/feed-card";
 import { ChannelTab } from "@/components/channel-results";
+import { HeldNotice, HeldRunReview, PublishingChecksNote } from "@/components/held-run";
 import { FeedLane } from "@/components/feed-lane";
 import { IssueCard } from "@/components/issue-card";
 import { EmptyState, PageHeader, Panel } from "@/components/page";
@@ -35,6 +36,7 @@ import { num, timeAgo } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { buildFor, feedCounts, latestArtifact, useRuns } from "@/state/builds";
 import { useChannelResults } from "@/state/channel";
+import { useHeldRun } from "@/state/runs";
 import { useStore } from "@/state/store";
 
 const TABS = ["preview", "rules", "versions", "issues", "channel", "runs"] as const;
@@ -77,6 +79,7 @@ function FeedDetail({ feed }: { feed: Feed }) {
   const versions = rulesetHistory(rules, feed.id).length;
   const channel = useChannelResults(feed);
   const channelProblems = (channel.counts.disapproved ?? 0) + (channel.counts.rejected ?? 0);
+  const held = useHeldRun(feed);
 
   const togglePause = () =>
     request(
@@ -136,6 +139,7 @@ function FeedDetail({ feed }: { feed: Feed }) {
           </span>
         </div>
         {feed.hostedUrl && <code className="mt-2 block font-mono text-xs break-all text-ink-2">{feed.hostedUrl}</code>}
+        {held && tab !== "runs" && <HeldNotice held={held} className="mt-4" />}
       </PageHeader>
 
       <Panel className="p-5">
@@ -175,7 +179,10 @@ function FeedDetail({ feed }: { feed: Feed }) {
                 </span>
               )}
             </TabsTrigger>
-            <TabsTrigger value="runs">Runs ({runs.length})</TabsTrigger>
+            <TabsTrigger value="runs">
+              Runs ({runs.length})
+              {held && <span className="rounded bg-warn-soft px-1.5 text-[0.7rem] font-medium text-warn">Held</span>}
+            </TabsTrigger>
           </TabsList>
         </div>
         <TabsContent value="preview" className="mt-4">
@@ -199,7 +206,8 @@ function FeedDetail({ feed }: { feed: Feed }) {
         <TabsContent value="channel" className="mt-4">
           <ChannelTab feed={feed} />
         </TabsContent>
-        <TabsContent value="runs" className="mt-4">
+        <TabsContent value="runs" className="mt-4 space-y-4">
+          {held ? <HeldRunReview held={held} /> : <PublishingChecksNote />}
           {runs.length === 0 ? (
             <EmptyState title="No runs yet" />
           ) : (

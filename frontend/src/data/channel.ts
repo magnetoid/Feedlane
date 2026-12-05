@@ -126,7 +126,7 @@ export const FETCHES: Record<string, FetchRecord[]> = {
     { at: ago(946), version: 209, status: 304, offers: 1174 },
   ],
   "feed-outlet-google": [
-    { at: ago(73), version: 95, status: 304, offers: 230 },
+    { at: ago(73), version: 96, status: 200, offers: 230 },
     { at: ago(254), version: 95, status: 200, offers: 230 },
     { at: ago(435), version: 94, status: 200, offers: 229 },
     { at: ago(616), version: 94, status: 304, offers: 229 },

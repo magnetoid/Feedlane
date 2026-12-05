@@ -31,7 +31,7 @@ import { openRuleset, publishedRuleset } from "@/domain/rulesets";
 import type { Feed } from "@/domain/types";
 import { num } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { buildFor } from "@/state/builds";
+import { buildFor, sourceFor } from "@/state/builds";
 import { useStore } from "@/state/store";
 import { RulesStatusBar } from "./approval-actions";
 import { Panel, Section } from "./page";
@@ -376,7 +376,7 @@ function useWithCandidate(feed: Feed, rules: Rule[], candidate: NewRule | null):
   return useMemo(
     () =>
       candidate
-        ? buildFeed(catalogFor(feed.shopId), insertRule(rules, { ...candidate, id: "candidate" } as Rule), feed.destination)
+        ? buildFeed(sourceFor(feed), insertRule(rules, { ...candidate, id: "candidate" } as Rule), feed.destination)
         : null,
     // The key stands in for the candidate object, which is rebuilt on every render.
     [feed, rules, key],

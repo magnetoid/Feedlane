@@ -3,6 +3,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import type { Run } from "@/data/sample";
 import type { Feed } from "@/domain/types";
 import { dateTime, duration, num, timeAgo } from "@/lib/format";
+import { ACTOR } from "@/state/store";
 import { RunPill } from "./status";
 
 export function RunsTable({ runs, feeds, showFeed = true }: { runs: Run[]; feeds: Feed[]; showFeed?: boolean }) {
@@ -41,12 +42,22 @@ export function RunsTable({ runs, feeds, showFeed = true }: { runs: Run[]; feeds
             <TableCell className="tabular text-right">{num(run.offers)}</TableCell>
             <TableCell className="tabular text-right text-ink-2">{run.version ?? "none"}</TableCell>
             <TableCell className="tabular text-right text-ink-2">{duration(run.durationSec)}</TableCell>
-            <TableCell className="max-w-[36ch] pr-5 whitespace-normal text-ink-2">{run.note}</TableCell>
+            <TableCell className="max-w-[36ch] pr-5 whitespace-normal text-ink-2">
+              {run.note}
+              {run.decision && <span className="mt-0.5 block text-ink">{decisionNote(run.decision)}</span>}
+            </TableCell>
           </TableRow>
         ))}
       </TableBody>
     </Table>
   );
+}
+
+function decisionNote(d: NonNullable<Run["decision"]>): string {
+  const who = d.by === ACTOR ? "You" : d.by;
+  return d.decision === "published"
+    ? `${who} published it as version ${d.version}, ${timeAgo(d.at)}.`
+    : `${who} kept the live version, ${timeAgo(d.at)}.`;
 }
 
 export const byNewest = (a: Run, b: Run) => Date.parse(b.startedAt) - Date.parse(a.startedAt);
