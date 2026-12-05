@@ -3,27 +3,24 @@ import { DELIVERY_LABEL } from "@/components/feed-card";
 import { EmptyState, PageHeader, Panel } from "@/components/page";
 import { EffectiveState } from "@/components/status";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ISSUES } from "@/data/sample";
 import { effectiveFeed } from "@/domain/effective";
 import { plugin } from "@/domain/plugins";
+import { openRuleset } from "@/domain/rulesets";
 import { num, timeAgo } from "@/lib/format";
+import { feedCounts, latestArtifact, usePublishedBuilds, useRuns } from "@/state/builds";
 import { useScoped, useStore } from "@/state/store";
 
 export function FeedsPage() {
-  const { settings } = useStore();
+  const { settings, rules } = useStore();
   const { feeds } = useScoped();
-
-  const issueCounts = (feedId: string) => {
-    const issues = ISSUES.filter((i) => i.feedId === feedId);
-    const sum = (sev: string) => issues.filter((i) => i.severity === sev).reduce((n, i) => n + i.affected, 0);
-    return { errors: sum("error"), warnings: sum("warning") };
-  };
+  const builds = usePublishedBuilds(feeds);
+  const runs = useRuns();
 
   return (
     <>
       <PageHeader
         title="Feeds"
-        description="One feed per shop and destination. Open a feed to preview what it sends next to what's in your shop."
+        description="One feed per shop and destination. Open a feed to preview what it sends, change its rules, or see its versions."
       />
       {feeds.length === 0 ? (
         <EmptyState title="No feeds in this shop yet" />
@@ -35,14 +32,18 @@ export function FeedsPage() {
                 <TableHead className="pl-5">Feed</TableHead>
                 <TableHead>In effect</TableHead>
                 <TableHead className="text-right">Published</TableHead>
-                <TableHead className="text-right">Offers with errors</TableHead>
+                <TableHead className="text-right">Invalid</TableHead>
                 <TableHead className="text-right">With warnings</TableHead>
+                <TableHead>Rules</TableHead>
                 <TableHead className="pr-5 text-right">Last generated</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {feeds.map((feed) => {
-                const counts = issueCounts(feed.id);
+                const build = builds.get(feed.id)!;
+                const counts = feedCounts(feed, build);
+                const artifact = latestArtifact(feed, runs);
+                const open = openRuleset(rules, feed.id);
                 return (
                   <TableRow key={feed.id}>
                     <TableCell className="py-3 pl-5">
@@ -57,18 +58,30 @@ export function FeedsPage() {
                       <EffectiveState effective={effectiveFeed(settings, feed.id)} kind="feed" />
                     </TableCell>
                     <TableCell className="tabular text-right">
-                      {num(feed.counts.published)}
-                      <span className="text-ink-2"> of {num(feed.counts.eligible)}</span>
+                      {num(counts.published)}
+                      <span className="text-ink-2"> of {num(counts.eligible)}</span>
                     </TableCell>
-                    <TableCell className={`tabular text-right ${counts.errors ? "font-medium text-error" : "text-ink-2"}`}>
-                      {num(counts.errors)}
+                    <TableCell className={`tabular text-right ${build.counts.invalid ? "font-medium text-error" : "text-ink-2"}`}>
+                      {num(build.counts.invalid)}
                     </TableCell>
-                    <TableCell className={`tabular text-right ${counts.warnings ? "text-warn" : "text-ink-2"}`}>
-                      {num(counts.warnings)}
+                    <TableCell className={`tabular text-right ${build.counts.warnings ? "text-warn" : "text-ink-2"}`}>
+                      {num(build.counts.warnings)}
+                    </TableCell>
+                    <TableCell>
+                      {open ? (
+                        <Link
+                          to={`/feeds/${feed.id}?tab=rules`}
+                          className="text-brand underline-offset-4 hover:underline"
+                        >
+                          {open.status === "pending" ? "Waiting for approval" : "Draft in progress"}
+                        </Link>
+                      ) : (
+                        <span className="text-ink-2">Published</span>
+                      )}
                     </TableCell>
                     <TableCell className="pr-5 text-right">
-                      <div>{timeAgo(feed.lastGeneratedAt)}</div>
-                      <div className="tabular text-xs text-ink-2">version {feed.version}</div>
+                      <div>{timeAgo(artifact.generatedAt)}</div>
+                      <div className="tabular text-xs text-ink-2">version {artifact.version}</div>
                     </TableCell>
                   </TableRow>
                 );

@@ -1,4 +1,4 @@
-import { CircleAlert, History, LayoutGrid, ListTree, Settings2, Store } from "lucide-react";
+import { CircleAlert, History, LayoutGrid, ListChecks, ListTree, Settings2, Store } from "lucide-react";
 import { NavLink, useLocation } from "react-router";
 import {
   Sidebar,
@@ -14,8 +14,8 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ISSUES } from "@/data/sample";
 import { effectiveShop, workspaceState } from "@/domain/effective";
+import { usePublishedBuilds } from "@/state/builds";
 import { useScoped, useStore } from "@/state/store";
 import { Logo } from "./logo";
 import { StatusPill } from "./status";
@@ -25,15 +25,18 @@ const NAV = [
   { to: "/shops", label: "Shops", icon: Store },
   { to: "/feeds", label: "Feeds", icon: ListTree },
   { to: "/issues", label: "Issues", icon: CircleAlert },
+  { to: "/approvals", label: "Approvals", icon: ListChecks },
   { to: "/runs", label: "Run history", icon: History },
 ];
 
 export function AppSidebar() {
-  const { settings, scope, setScope } = useStore();
-  const { feedIds } = useScoped();
+  const { settings, rules, scope, setScope } = useStore();
+  const { feeds, feedIds } = useScoped();
+  const builds = usePublishedBuilds(feeds);
   const { pathname } = useLocation();
   const ws = workspaceState(settings.workspace);
-  const errorCount = ISSUES.filter((i) => i.severity === "error" && feedIds.has(i.feedId)).length;
+  const errorCount = feeds.flatMap((f) => builds.get(f.id)!.issues).filter((i) => i.severity === "error").length;
+  const waiting = rules.rulesets.filter((r) => r.status === "pending" && feedIds.has(r.feedId)).length;
 
   const isActive = (to: string, end?: boolean) => (end ? pathname === to : pathname.startsWith(to));
 
@@ -83,7 +86,14 @@ export function AppSidebar() {
                     </NavLink>
                   </SidebarMenuButton>
                   {item.to === "/issues" && errorCount > 0 && (
-                    <SidebarMenuBadge className="text-error">{errorCount}</SidebarMenuBadge>
+                    <SidebarMenuBadge className="text-error" aria-label={`${errorCount} kinds of error`}>
+                      {errorCount}
+                    </SidebarMenuBadge>
+                  )}
+                  {item.to === "/approvals" && waiting > 0 && (
+                    <SidebarMenuBadge className="text-warn" aria-label={`${waiting} waiting for approval`}>
+                      {waiting}
+                    </SidebarMenuBadge>
                   )}
                 </SidebarMenuItem>
               ))}
@@ -110,7 +120,7 @@ export function AppSidebar() {
 
       <SidebarFooter className="px-4 pb-4">
         <p className="text-xs leading-relaxed text-ink-2">
-          Sample data. Switches you change are saved in this browser only.
+          Sample data. Switches and rule changes are saved in this browser only.
         </p>
         <p className="tabular text-xs text-ink-3">Settings revision {settings.revision}</p>
       </SidebarFooter>

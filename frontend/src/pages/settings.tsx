@@ -33,10 +33,10 @@ export function SettingsPage() {
             variant="outline"
             onClick={() => {
               reset();
-              toast.success("Sample settings restored");
+              toast.success("Sample data restored", { description: "Switches, rule versions and drafts are back to the sample." });
             }}
           >
-            Restore sample settings
+            Restore sample data
           </Button>
         }
       />

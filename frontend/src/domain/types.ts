@@ -84,7 +84,25 @@ export interface Feed {
   version: number;
   lastGeneratedAt: string;
   lastFetchedAt?: string;
-  counts: FeedCounts;
+  /** Offers the destination is still processing, for API destinations. */
+  processing?: number;
+}
+
+export type Severity = "error" | "warning";
+
+export type RunStatus = "published" | "no-change" | "held" | "failed" | "processing";
+
+export interface Run {
+  id: string;
+  feedId: string;
+  trigger: "Schedule" | "Product change" | "Manual" | "Rule change";
+  startedAt: string;
+  durationSec: number;
+  status: RunStatus;
+  /** The feed version it published, if it published one. */
+  version?: number;
+  offers: number;
+  note?: string;
 }
 
 export interface AuditEntry {

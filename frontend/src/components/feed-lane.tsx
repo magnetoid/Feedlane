@@ -1,4 +1,4 @@
-import type { Effective, Feed } from "@/domain/types";
+import type { Effective, Feed, FeedCounts } from "@/domain/types";
 import { num } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -14,8 +14,7 @@ interface Stage {
   note?: string;
 }
 
-function stagesFor(feed: Feed): Stage[] {
-  const c = feed.counts;
+function stagesFor(feed: Feed, c: FeedCounts): Stage[] {
   const api = feed.delivery === "api";
   const excluded = c.source - c.eligible;
   const invalid = c.eligible - c.valid;
@@ -47,8 +46,18 @@ function bandPoints(stages: Stage[], source: number): string {
   return [...top, ...bottom].map(([x, y]) => `${x},${y.toFixed(1)}`).join(" ");
 }
 
-export function FeedLane({ feed, effective, className }: { feed: Feed; effective: Effective; className?: string }) {
-  const stages = stagesFor(feed);
+export function FeedLane({
+  feed,
+  counts,
+  effective,
+  className,
+}: {
+  feed: Feed;
+  counts: FeedCounts;
+  effective: Effective;
+  className?: string;
+}) {
+  const stages = stagesFor(feed, counts);
   const live = effective.status === "on";
 
   return (
@@ -63,7 +72,7 @@ export function FeedLane({ feed, effective, className }: { feed: Feed; effective
 
       <div className="relative my-2 h-10" aria-hidden>
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
-          <polygon points={bandPoints(stages, feed.counts.source)} className={live ? "fill-brand" : "fill-line-strong"} />
+          <polygon points={bandPoints(stages, counts.source)} className={live ? "fill-brand" : "fill-line-strong"} />
         </svg>
         <div
           className={cn("absolute inset-x-2 top-1/2 h-[2px] -translate-y-1/2", live && "lane-dashes")}

@@ -1,28 +1,46 @@
-import { Copy } from "lucide-react";
+import { Copy, Search } from "lucide-react";
 import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { useChange } from "@/components/change-dialog";
 import { DELIVERY_LABEL, stoppedNote } from "@/components/feed-card";
 import { FeedLane } from "@/components/feed-lane";
 import { IssueCard } from "@/components/issue-card";
 import { EmptyState, PageHeader, Panel } from "@/components/page";
-import { byNewest, RunsTable } from "@/components/runs-table";
+import { RulesTab } from "@/components/rules-editor";
+import { RunsTable } from "@/components/runs-table";
 import { Segmented } from "@/components/segmented";
-import { EffectiveState } from "@/components/status";
+import { EffectiveState, OfferPill } from "@/components/status";
+import { VersionsTab } from "@/components/versions";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ISSUES, OFFERS, RUNS, type Offer, type OfferField, type OfferStatus } from "@/data/sample";
+import { SOURCE_FIELDS } from "@/domain/catalog";
 import { effectiveFeed } from "@/domain/effective";
 import { plugin } from "@/domain/plugins";
-import { timeAgo } from "@/lib/format";
+import {
+  describeRule,
+  issueType,
+  isEligibility,
+  specFor,
+  type BuiltOffer,
+  type OfferStatus,
+  type Rule,
+  type ValueRule,
+} from "@/domain/rules";
+import { openRuleset, publishedRuleset, rulesetHistory } from "@/domain/rulesets";
+import type { Feed } from "@/domain/types";
+import { num, timeAgo } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { buildFor, feedCounts, latestArtifact, useRuns } from "@/state/builds";
 import { useStore } from "@/state/store";
+
+const TABS = ["preview", "rules", "versions", "issues", "runs"] as const;
+type Tab = (typeof TABS)[number];
 
 export function FeedDetailPage() {
   const { feedId } = useParams();
   const { settings } = useStore();
-  const request = useChange();
   const feed = settings.feeds.find((f) => f.id === feedId);
 
   if (!feed) {
@@ -34,13 +52,27 @@ export function FeedDetailPage() {
       </EmptyState>
     );
   }
+  return <FeedDetail feed={feed} />;
+}
+
+function FeedDetail({ feed }: { feed: Feed }) {
+  const { settings, rules } = useStore();
+  const request = useChange();
+  const [params, setParams] = useSearchParams();
+  const allRuns = useRuns();
+
+  const requested = params.get("tab");
+  const tab: Tab = TABS.includes(requested as Tab) ? (requested as Tab) : "preview";
+  const setTab = (next: string) => setParams(next === "preview" ? {} : { tab: next }, { replace: true });
 
   const shop = settings.shops.find((s) => s.id === feed.shopId)!;
   const eff = effectiveFeed(settings, feed.id);
-  const dest = plugin(feed.destination);
-  const issues = ISSUES.filter((i) => i.feedId === feed.id);
-  const runs = RUNS.filter((r) => r.feedId === feed.id).sort(byNewest);
-  const offers = OFFERS.filter((o) => o.feedId === feed.id);
+  const published = publishedRuleset(rules, feed.id);
+  const open = openRuleset(rules, feed.id);
+  const build = buildFor(feed, published.rules);
+  const runs = allRuns.filter((r) => r.feedId === feed.id);
+  const artifact = latestArtifact(feed, allRuns);
+  const versions = rulesetHistory(rules, feed.id).length;
 
   const togglePause = () =>
     request(
@@ -75,7 +107,7 @@ export function FeedDetailPage() {
         title={feed.name}
         description={
           <>
-            {shop.name} to {dest.name}. {DELIVERY_LABEL[feed.delivery]}, {feed.schedule.toLowerCase()}.
+            {shop.name} to {plugin(feed.destination).name}. {DELIVERY_LABEL[feed.delivery]}, {feed.schedule.toLowerCase()}.
           </>
         }
         actions={
@@ -95,17 +127,15 @@ export function FeedDetailPage() {
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
           <EffectiveState effective={eff} kind="feed" />
           <span className="text-ink-2">
-            Version {feed.version} generated {timeAgo(feed.lastGeneratedAt)}.
+            Feed version {artifact.version} generated {timeAgo(artifact.generatedAt)}, on rules version {published.version}.
             {feed.lastFetchedAt && <> Google last requested the file {timeAgo(feed.lastFetchedAt)}.</>}
           </span>
         </div>
-        {feed.hostedUrl && (
-          <code className="mt-2 block font-mono text-xs break-all text-ink-2">{feed.hostedUrl}</code>
-        )}
+        {feed.hostedUrl && <code className="mt-2 block font-mono text-xs break-all text-ink-2">{feed.hostedUrl}</code>}
       </PageHeader>
 
       <Panel className="p-5">
-        <FeedLane feed={feed} effective={eff} />
+        <FeedLane feed={feed} counts={feedCounts(feed, build)} effective={eff} />
         {eff.status !== "on" && (
           <p className="mt-4 rounded-md bg-paused-soft px-3 py-2 text-ink-2">
             <span className="font-medium text-ink">{eff.reason}.</span> {stoppedNote(feed)}
@@ -113,26 +143,54 @@ export function FeedDetailPage() {
         )}
       </Panel>
 
-      <Tabs defaultValue="preview" className="mt-8">
-        <TabsList>
-          <TabsTrigger value="preview">Preview</TabsTrigger>
-          <TabsTrigger value="issues">Issues ({issues.length})</TabsTrigger>
-          <TabsTrigger value="runs">Runs ({runs.length})</TabsTrigger>
-        </TabsList>
+      <Tabs value={tab} onValueChange={setTab} className="mt-8">
+        <div className="overflow-x-auto">
+          <TabsList>
+            <TabsTrigger value="preview">Preview</TabsTrigger>
+            <TabsTrigger value="rules">
+              Rules
+              {open && (
+                <span
+                  className={cn(
+                    "rounded px-1.5 text-[0.7rem] font-medium",
+                    open.status === "pending" ? "bg-warn-soft text-warn" : "bg-info-soft text-info",
+                  )}
+                >
+                  {open.status === "pending" ? "Waiting" : "Draft"}
+                </span>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="versions">Versions ({versions})</TabsTrigger>
+            <TabsTrigger value="issues">Issues ({build.issues.length})</TabsTrigger>
+            <TabsTrigger value="runs">Runs ({runs.length})</TabsTrigger>
+          </TabsList>
+        </div>
         <TabsContent value="preview" className="mt-4">
-          <FeedPreview offers={offers} version={feed.version} />
+          <FeedPreview feed={feed} />
+        </TabsContent>
+        <TabsContent value="rules" className="mt-4">
+          <RulesTab feed={feed} />
+        </TabsContent>
+        <TabsContent value="versions" className="mt-4">
+          <VersionsTab feed={feed} />
         </TabsContent>
         <TabsContent value="issues" className="mt-4 space-y-4">
-          {issues.length === 0 ? (
+          {build.issues.length === 0 ? (
             <EmptyState title="No issues in this feed" />
           ) : (
-            issues.map((issue) => <IssueCard key={issue.id} issue={issue} feed={feed} showFeed={false} />)
+            build.issues.map((group) => (
+              <IssueCard key={group.code} group={group} feed={feed} build={build} showFeed={false} />
+            ))
           )}
         </TabsContent>
         <TabsContent value="runs" className="mt-4">
-          <Panel className="overflow-x-auto">
-            <RunsTable runs={runs} feeds={settings.feeds} showFeed={false} />
-          </Panel>
+          {runs.length === 0 ? (
+            <EmptyState title="No runs yet" />
+          ) : (
+            <Panel className="overflow-x-auto">
+              <RunsTable runs={runs} feeds={settings.feeds} showFeed={false} />
+            </Panel>
+          )}
         </TabsContent>
       </Tabs>
     </>
@@ -141,164 +199,238 @@ export function FeedDetailPage() {
 
 /* ---------- Preview: what's in the shop next to what the feed sends ---------- */
 
-const OFFER_STATUS: Record<OfferStatus, { label: string; tone: string }> = {
-  valid: { label: "Valid", tone: "bg-live-soft text-live" },
-  warning: { label: "Warning", tone: "bg-warn-soft text-warn" },
-  invalid: { label: "Invalid", tone: "bg-error-soft text-error" },
-  excluded: { label: "Excluded", tone: "bg-paused-soft text-ink-2" },
-};
-
-function OfferStatusPill({ status }: { status: OfferStatus }) {
-  return (
-    <span className={cn("inline-flex h-5 items-center rounded-full px-2 text-[0.7rem] font-medium", OFFER_STATUS[status].tone)}>
-      {OFFER_STATUS[status].label}
-    </span>
-  );
-}
-
 type Filter = "all" | OfferStatus;
+const PAGE = 40;
 
-function FeedPreview({ offers, version }: { offers: Offer[]; version: number }) {
+function FeedPreview({ feed }: { feed: Feed }) {
+  const { rules } = useStore();
+  const published = publishedRuleset(rules, feed.id);
+  const open = openRuleset(rules, feed.id);
+  const [which, setWhich] = useState<"published" | "draft">("published");
+  const ruleset = which === "draft" && open ? open : published;
+  const build = buildFor(feed, ruleset.rules);
+
   const [filter, setFilter] = useState<Filter>("all");
-  const [selectedId, setSelectedId] = useState<string | undefined>(offers[0]?.id);
+  const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(PAGE);
+  const [selectedKey, setSelectedKey] = useState<string>();
 
-  if (offers.length === 0) return <EmptyState title="No offers to preview yet" />;
-
-  const shown = filter === "all" ? offers : offers.filter((o) => o.status === filter);
-  const selected = shown.find((o) => o.id === selectedId) ?? shown[0];
-  const count = (s: OfferStatus) => offers.filter((o) => o.status === s).length;
+  const q = query.trim().toLowerCase();
+  const matches = build.offers.filter(
+    (o) => (filter === "all" || o.status === filter) && (!q || o.name.toLowerCase().includes(q) || o.sku.toLowerCase().includes(q)),
+  );
+  const shown = matches.slice(0, limit);
+  const selected = matches.find((o) => o.key === selectedKey) ?? shown[0];
+  const count = (s: OfferStatus) => build.offers.filter((o) => o.status === s).length;
+  const resetPaging = () => setLimit(PAGE);
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Segmented
-          label="Show offers"
-          value={filter}
-          onChange={setFilter}
-          options={[
-            { value: "all", label: `All (${offers.length})` },
-            { value: "invalid", label: `Invalid (${count("invalid")})` },
-            { value: "warning", label: `Warnings (${count("warning")})` },
-            { value: "excluded", label: `Excluded (${count("excluded")})` },
-          ]}
-        />
-        <span className="text-xs text-ink-2">Sample offers from version {version}</span>
+        <div className="flex flex-wrap items-center gap-3">
+          <Segmented
+            label="Show offers"
+            value={filter}
+            onChange={(f) => {
+              setFilter(f);
+              resetPaging();
+            }}
+            options={[
+              { value: "all", label: `All (${num(build.offers.length)})` },
+              { value: "invalid", label: `Invalid (${num(count("invalid"))})` },
+              { value: "warning", label: `Warnings (${num(count("warning"))})` },
+              { value: "excluded", label: `Excluded (${num(count("excluded"))})` },
+            ]}
+          />
+          <div className="relative">
+            <Search aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ink-3" />
+            <Input
+              type="search"
+              aria-label="Search offers by name or SKU"
+              placeholder="Name or SKU"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                resetPaging();
+              }}
+              className="w-56 bg-surface pl-8"
+            />
+          </div>
+        </div>
+        {open ? (
+          <Segmented
+            label="Rules to preview"
+            value={which}
+            onChange={setWhich}
+            options={[
+              { value: "published", label: `Published, version ${published.version}` },
+              { value: "draft", label: open.status === "pending" ? "Waiting for approval" : "Draft" },
+            ]}
+          />
+        ) : (
+          <span className="text-xs text-ink-2">Built from rules version {published.version} and today's catalog</span>
+        )}
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[17rem_minmax(0,1fr)]">
+      <div className="grid gap-4 xl:grid-cols-[18rem_minmax(0,1fr)]">
         <Panel className="h-fit">
           {shown.length === 0 ? (
-            <p className="p-4 text-ink-2">No offers match this filter.</p>
+            <p className="p-4 text-ink-2">No offers match.</p>
           ) : (
-            <ul className="divide-y divide-line">
-              {shown.map((o) => {
-                const active = o.id === selected?.id;
-                return (
-                  <li key={o.id}>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedId(o.id)}
-                      aria-current={active}
-                      className={cn(
-                        "flex w-full items-start justify-between gap-2 px-4 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset",
-                        active ? "bg-brand-soft" : "hover:bg-paper",
-                      )}
-                    >
-                      <span className="min-w-0">
-                        <span className="block truncate font-medium text-ink">
-                          {o.title}, {o.edition.toLowerCase()}
+            <>
+              <ul className="max-h-[36rem] divide-y divide-line overflow-y-auto">
+                {shown.map((o) => {
+                  const active = o.key === selected?.key;
+                  return (
+                    <li key={o.key}>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedKey(o.key)}
+                        aria-current={active}
+                        className={cn(
+                          "flex w-full items-start justify-between gap-2 px-4 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset",
+                          active ? "bg-brand-soft" : "hover:bg-paper",
+                        )}
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate font-medium text-ink">{o.name}</span>
+                          <code className="font-mono text-xs text-ink-2">{o.sku}</code>
                         </span>
-                        <code className="font-mono text-xs text-ink-2">{o.sku}</code>
-                      </span>
-                      <OfferStatusPill status={o.status} />
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+                        <OfferPill status={o.status} />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="flex items-center justify-between gap-2 border-t border-line px-4 py-2 text-xs text-ink-2">
+                <span className="tabular">
+                  {num(shown.length)} of {num(matches.length)}
+                </span>
+                {matches.length > shown.length && (
+                  <Button variant="ghost" size="sm" className="-mr-2 h-7" onClick={() => setLimit((n) => n + PAGE)}>
+                    Show more
+                  </Button>
+                )}
+              </div>
+            </>
           )}
         </Panel>
 
-        {selected && <OfferDetail offer={selected} />}
+        {selected && <OfferDetail offer={selected} feed={feed} rules={ruleset.rules} />}
       </div>
     </div>
   );
 }
 
-function OfferDetail({ offer }: { offer: Offer }) {
+function OfferDetail({ offer, feed, rules }: { offer: BuiltOffer; feed: Feed; rules: Rule[] }) {
+  const spec = specFor(feed.destination);
+  const byId = new Map(rules.map((r) => [r.id, r]));
+  const excludedBy = offer.excludedBy ? byId.get(offer.excludedBy) : undefined;
+
   return (
     <Panel className="overflow-hidden">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4">
-        <div>
-          <h3 className="text-base font-semibold text-ink">
-            {offer.title}, {offer.edition.toLowerCase()}
-          </h3>
+        <div className="min-w-0">
+          <h3 className="text-base font-semibold text-ink">{offer.name}</h3>
           <code className="font-mono text-xs text-ink-2">{offer.sku}</code>
         </div>
-        <div className="flex items-center gap-2">
-          {offer.statusNote && <span className="text-ink-2">{offer.statusNote}</span>}
-          <OfferStatusPill status={offer.status} />
+        <OfferPill status={offer.status} />
+      </div>
+
+      {offer.status === "excluded" ? (
+        <div className="px-5 py-5 text-ink-2">
+          <p className="text-ink">Not in this feed.</p>
+          {excludedBy && isEligibility(excludedBy) && (
+            <p className="mt-1">
+              Kept out by the rule <span className="font-medium text-ink">{excludedBy.label}</span>:{" "}
+              {describeRule(excludedBy).toLowerCase()}.{" "}
+              <Link to={`/feeds/${feed.id}?tab=rules`} className="text-brand underline-offset-4 hover:underline">
+                See the rules
+              </Link>
+            </p>
+          )}
         </div>
-      </div>
-
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[600px] table-fixed text-left">
-          <colgroup>
-            <col className="w-[22%]" />
-            <col className="w-[26%]" />
-            <col className="w-[26%]" />
-            <col className="w-[26%]" />
-          </colgroup>
-          <thead>
-            <tr className="border-b border-line text-xs text-ink-2">
-              <th className="py-2 pr-3 pl-5 font-medium">Attribute</th>
-              <th className="px-3 py-2 font-medium">In your shop</th>
-              <th className="px-3 py-2 font-medium">In the feed</th>
-              <th className="py-2 pr-5 pl-3 font-medium">Comes from</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {offer.fields.map((f) => (
-              <FieldRow key={f.attribute} field={f} />
-            ))}
-          </tbody>
-        </table>
-      </div>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] table-fixed text-left">
+            <colgroup>
+              <col className="w-[22%]" />
+              <col className="w-[26%]" />
+              <col className="w-[26%]" />
+              <col className="w-[26%]" />
+            </colgroup>
+            <thead>
+              <tr className="border-b border-line text-xs text-ink-2">
+                <th className="py-2 pr-3 pl-5 font-medium">Attribute</th>
+                <th className="px-3 py-2 font-medium">In your shop</th>
+                <th className="px-3 py-2 font-medium">In the feed</th>
+                <th className="py-2 pr-5 pl-3 font-medium">Comes from</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {spec.attributes.map((a) => {
+                const v = offer.values[a.name];
+                const issues = offer.issues.filter((i) => i.attribute === a.name);
+                const severity = issues.some((i) => i.severity === "error") ? "error" : issues.length ? "warning" : undefined;
+                const rule = v?.ruleId ? (byId.get(v.ruleId) as ValueRule | undefined) : undefined;
+                const slot = rules.filter((r) => !isEligibility(r) && r.attribute === a.name);
+                const fallback = rule && v?.value && slot[0]?.id !== rule.id;
+                return (
+                  <tr
+                    key={a.name}
+                    className={cn("align-top", severity === "error" && "bg-error-soft/50", severity === "warning" && "bg-warn-soft/50")}
+                  >
+                    <td className="py-2.5 pr-3 pl-5 [overflow-wrap:anywhere]">
+                      <code className="font-mono text-[0.8rem] text-ink">{a.name}</code>
+                      {a.required && <span className="block text-[0.7rem] text-ink-3">Required</span>}
+                    </td>
+                    <td className="px-3 py-2.5 [overflow-wrap:anywhere]">
+                      {v?.from ? (
+                        <>
+                          <span className={cn("block", v.sourceValue ? "text-ink" : "text-ink-3")}>{v.sourceValue || "Empty"}</span>
+                          <code className="font-mono text-[0.7rem] text-ink-3">{SOURCE_FIELDS[v.from].path}</code>
+                        </>
+                      ) : (
+                        <span className="text-ink-3">Not from the shop</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2.5 [overflow-wrap:anywhere]">
+                      {v?.value ? (
+                        <span className="text-ink">{v.value}</span>
+                      ) : (
+                        <span className={cn("font-medium", severity === "error" ? "text-error" : severity ? "text-warn" : "text-ink-3")}>
+                          {a.required || severity === "error" ? "Missing" : "Empty"}
+                        </span>
+                      )}
+                      {issues.map((i) => (
+                        <span
+                          key={i.code}
+                          className={cn("mt-0.5 block text-xs", i.severity === "error" ? "text-error" : "text-warn")}
+                        >
+                          {issueType(i.code).title}
+                        </span>
+                      ))}
+                    </td>
+                    <td className="py-2.5 pr-5 pl-3 text-ink-2 [overflow-wrap:anywhere]">
+                      {!slot.length
+                        ? "No rule for this attribute"
+                        : !v?.value
+                          ? "No rule gave a value"
+                          : rule && (
+                              <>
+                                {fallback && <span className="text-ink">Fallback: </span>}
+                                {describeRule(rule)}
+                                {rule.origin === "janus" && <span className="block text-xs text-brand">Proposed by Janus</span>}
+                              </>
+                            )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
     </Panel>
-  );
-}
-
-function FieldRow({ field }: { field: OfferField }) {
-  const empty = field.output === "";
-  return (
-    <tr className={cn("align-top", field.issue === "error" && "bg-error-soft/50", field.issue === "warning" && "bg-warn-soft/50")}>
-      <td className="py-2.5 pr-3 pl-5 [overflow-wrap:anywhere]">
-        <code className="font-mono text-[0.8rem] text-ink">{field.attribute}</code>
-      </td>
-      <td className="px-3 py-2.5 [overflow-wrap:anywhere]">
-        {field.sourceValue !== undefined ? (
-          <>
-            <span className="block text-ink">{field.sourceValue}</span>
-            <code className="font-mono text-[0.7rem] text-ink-3">{field.sourcePath}</code>
-          </>
-        ) : (
-          <span className="text-ink-3">Not from the shop</span>
-        )}
-      </td>
-      <td className="px-3 py-2.5 [overflow-wrap:anywhere]">
-        {empty ? (
-          <span className={cn("font-medium", field.issue === "error" ? "text-error" : "text-warn")}>
-            {field.issue === "error" ? "Missing, required" : "Empty"}
-          </span>
-        ) : (
-          <span className="text-ink">{field.output}</span>
-        )}
-      </td>
-      <td className="py-2.5 pr-5 pl-3 text-ink-2">
-        {field.via === "source" && "Shop field, unchanged"}
-        {field.via === "rule" && <>Rule: {field.rule}</>}
-        {field.via === "default" && <>{field.rule}</>}
-      </td>
-    </tr>
   );
 }

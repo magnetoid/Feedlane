@@ -1,11 +1,11 @@
 import { EmptyState, PageHeader, Panel } from "@/components/page";
-import { byNewest, RunsTable } from "@/components/runs-table";
-import { RUNS } from "@/data/sample";
+import { RunsTable } from "@/components/runs-table";
+import { useRuns } from "@/state/builds";
 import { useScoped } from "@/state/store";
 
 export function RunsPage() {
   const { feeds, feedIds } = useScoped();
-  const runs = RUNS.filter((r) => feedIds.has(r.feedId)).sort(byNewest);
+  const runs = useRuns().filter((r) => feedIds.has(r.feedId));
 
   return (
     <>

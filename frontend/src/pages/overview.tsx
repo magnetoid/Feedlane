@@ -1,23 +1,29 @@
 import { Link } from "react-router";
 import { FeedCard } from "@/components/feed-card";
 import { EmptyState, PageHeader, Panel, Section } from "@/components/page";
-import { byNewest } from "@/components/runs-table";
 import { RunPill, SeverityPill } from "@/components/status";
-import { ISSUES, RUNS } from "@/data/sample";
 import { effectiveFeed } from "@/domain/effective";
 import { plural, timeAgo } from "@/lib/format";
+import { usePublishedBuilds, useRuns } from "@/state/builds";
 import { useScoped, useStore } from "@/state/store";
 
 export function OverviewPage() {
   const { settings } = useStore();
   const { shops, feeds, feedIds, scope } = useScoped();
+  const builds = usePublishedBuilds(feeds);
 
   const live = feeds.filter((f) => effectiveFeed(settings, f.id).status === "on").length;
   const lastSync = shops.map((s) => s.lastSyncedAt).sort().at(-1);
-  const issues = ISSUES.filter((i) => feedIds.has(i.feedId)).sort(
-    (a, b) => Number(b.severity === "error") - Number(a.severity === "error") || b.affected - a.affected,
-  );
-  const runs = RUNS.filter((r) => feedIds.has(r.feedId)).sort(byNewest).slice(0, 5);
+  const issues = feeds
+    .flatMap((feed) => builds.get(feed.id)!.issues.map((group) => ({ group, feed })))
+    .sort(
+      (a, b) =>
+        Number(b.group.severity === "error") - Number(a.group.severity === "error") ||
+        b.group.offerKeys.length - a.group.offerKeys.length,
+    );
+  const runs = useRuns()
+    .filter((r) => feedIds.has(r.feedId))
+    .slice(0, 5);
   const feedName = (id: string) => feeds.find((f) => f.id === id)?.name ?? id;
 
   return (
@@ -35,8 +41,11 @@ export function OverviewPage() {
       <div className="space-y-4">
         {feeds.length === 0 ? (
           <EmptyState title="No feeds in this shop yet">
-            Turn on a destination for the shop in <Link to="/settings" className="text-brand hover:underline">Settings</Link>,
-            then set up its feed.
+            Turn on a destination for the shop in{" "}
+            <Link to="/settings" className="text-brand hover:underline">
+              Settings
+            </Link>
+            , then set up its feed.
           </EmptyState>
         ) : (
           feeds.map((feed) => <FeedCard key={feed.id} feed={feed} />)
@@ -57,17 +66,17 @@ export function OverviewPage() {
               <p className="p-5 text-ink-2">Nothing needs attention.</p>
             ) : (
               <ul className="divide-y divide-line">
-                {issues.slice(0, 5).map((issue) => (
-                  <li key={issue.id}>
+                {issues.slice(0, 5).map(({ group, feed }) => (
+                  <li key={`${feed.id}-${group.code}`}>
                     <Link
-                      to={`/issues#${issue.id}`}
+                      to={`/issues#${`${feed.id}-${group.code}`.replace(/[^a-z0-9-]/gi, "-")}`}
                       className="flex items-start gap-3 px-5 py-3 transition-colors hover:bg-paper focus-visible:bg-paper focus-visible:outline-none"
                     >
-                      <SeverityPill severity={issue.severity} />
+                      <SeverityPill severity={group.severity} />
                       <span className="min-w-0">
-                        <span className="block font-medium text-ink">{issue.title}</span>
+                        <span className="block font-medium text-ink">{group.title}</span>
                         <span className="text-xs text-ink-2">
-                          {plural(issue.affected, "offer")} in {feedName(issue.feedId)}
+                          {plural(group.offerKeys.length, "offer")} in {feed.name}
                         </span>
                       </span>
                     </Link>

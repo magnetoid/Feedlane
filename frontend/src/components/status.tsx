@@ -1,4 +1,6 @@
 import type { RunStatus, Severity } from "@/data/sample";
+import type { OfferStatus } from "@/domain/rules";
+import type { RulesetStatus } from "@/domain/rulesets";
 import type { Effective, EffectiveStatus } from "@/domain/types";
 import { cn } from "@/lib/utils";
 
@@ -85,4 +87,34 @@ const RUN: Record<RunStatus, { label: string; tone: string }> = {
 
 export function RunPill({ status }: { status: RunStatus }) {
   return <Pill tone={RUN[status].tone}>{RUN[status].label}</Pill>;
+}
+
+const OFFER: Record<OfferStatus, { label: string; tone: string }> = {
+  valid: { label: "Valid", tone: "bg-live-soft text-live" },
+  warning: { label: "Warning", tone: "bg-warn-soft text-warn" },
+  invalid: { label: "Invalid", tone: "bg-error-soft text-error" },
+  excluded: { label: "Excluded", tone: "bg-paused-soft text-ink-2" },
+};
+
+export function OfferPill({ status }: { status: OfferStatus }) {
+  return (
+    <span className={cn("inline-flex h-5 shrink-0 items-center rounded-full px-2 text-[0.7rem] font-medium", OFFER[status].tone)}>
+      {OFFER[status].label}
+    </span>
+  );
+}
+
+const RULESET: Record<RulesetStatus, { label: string; tone: string }> = {
+  published: { label: "Published", tone: "bg-live-soft text-live" },
+  superseded: { label: "Earlier version", tone: "bg-paused-soft text-ink-2" },
+  draft: { label: "Draft", tone: "bg-info-soft text-info" },
+  pending: { label: "Waiting for approval", tone: "bg-warn-soft text-warn" },
+};
+
+export function RulesetPill({ status, className }: { status: RulesetStatus; className?: string }) {
+  return (
+    <Pill tone={RULESET[status].tone} className={className}>
+      {RULESET[status].label}
+    </Pill>
+  );
 }

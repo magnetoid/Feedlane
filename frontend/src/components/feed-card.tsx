@@ -1,7 +1,9 @@
 import { Link } from "react-router";
 import { effectiveFeed } from "@/domain/effective";
+import { openRuleset } from "@/domain/rulesets";
 import type { Feed } from "@/domain/types";
 import { timeAgo } from "@/lib/format";
+import { feedCounts, latestArtifact, usePublishedBuild, useRuns } from "@/state/builds";
 import { useStore } from "@/state/store";
 import { FeedLane } from "./feed-lane";
 import { Panel } from "./page";
@@ -20,8 +22,11 @@ export function stoppedNote(feed: Feed): string {
 }
 
 export function FeedCard({ feed }: { feed: Feed }) {
-  const { settings } = useStore();
+  const { settings, rules } = useStore();
   const eff = effectiveFeed(settings, feed.id);
+  const build = usePublishedBuild(feed);
+  const artifact = latestArtifact(feed, useRuns());
+  const open = openRuleset(rules, feed.id);
 
   return (
     <Panel className="p-5">
@@ -33,15 +38,23 @@ export function FeedCard({ feed }: { feed: Feed }) {
           <p className="text-ink-2">
             {DELIVERY_LABEL[feed.delivery]}, {feed.schedule.toLowerCase()}
           </p>
+          {open && (
+            <Link
+              to={`/feeds/${feed.id}?tab=rules`}
+              className="mt-1 inline-block text-xs text-brand underline-offset-4 hover:underline"
+            >
+              {open.status === "pending" ? "Rules change waiting for approval" : "Rules draft in progress"}
+            </Link>
+          )}
         </div>
         <div className="flex flex-col items-start gap-1 sm:items-end">
           <EffectiveState effective={eff} kind="feed" />
           <span className="text-xs text-ink-2">
-            Version {feed.version}, generated {timeAgo(feed.lastGeneratedAt)}
+            Version {artifact.version}, generated {timeAgo(artifact.generatedAt)}
           </span>
         </div>
       </div>
-      <FeedLane feed={feed} effective={eff} />
+      <FeedLane feed={feed} counts={feedCounts(feed, build)} effective={eff} />
       {eff.status !== "on" && (
         <p className="mt-4 rounded-md bg-paused-soft px-3 py-2 text-ink-2">
           <span className="font-medium text-ink">{eff.reason}.</span> {stoppedNote(feed)}
