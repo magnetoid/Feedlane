@@ -1,4 +1,4 @@
-import { Search } from "lucide-react";
+import { Download, Search } from "lucide-react";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { EmptyState, PageHeader, Panel } from "@/components/page";
@@ -17,6 +17,7 @@ import { matchesSearch, needsAttention, productRows, type FeedContext, type Prod
 import { publishedRuleset } from "@/domain/rulesets";
 import type { DropReason } from "@/domain/runs";
 import type { Feed, PluginId, Shop } from "@/domain/types";
+import { downloadCsv, fileSlug } from "@/lib/csv";
 import { money, num, plural, times } from "@/lib/format";
 import { usePublishedBuilds } from "@/state/builds";
 import { useChannelResultsMap } from "@/state/channel";
@@ -50,7 +51,18 @@ export function ProductsPage() {
   };
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(PAGE);
-  const [openKey, setOpenKey] = useState<string>();
+  // The open product is in the URL (?product=<key>), so a search result or a link can open it.
+  const openKey = params.get("product") ?? undefined;
+  const setOpenKey = (key?: string) =>
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p);
+        if (key) next.set("product", key);
+        else next.delete("product");
+        return next;
+      },
+      { replace: true },
+    );
 
   const destinations = [...new Set(feeds.map((f) => f.destination))];
 
@@ -148,6 +160,37 @@ export function ProductsPage() {
             className="w-64 bg-surface pl-8"
           />
         </div>
+        <Button
+          variant="outline"
+          size="sm"
+          className="ml-auto"
+          disabled={sorted.length === 0}
+          onClick={() => {
+            downloadCsv(`${fileSlug(scope === "all" ? "all shops" : (shops[0]?.name ?? ""), "products", view)}.csv`, [
+              ["Product", "SKU", "ISBN", "Author", "Edition", "Shop", "Price", "Sale price", "Stock", ...feeds.map((f) => f.name), "Ad spend, 30 days", "Ad sales, 30 days"],
+              ...sorted.map((r) => {
+                const f = r.variant.fields;
+                return [
+                  r.name,
+                  r.sku,
+                  f.isbn,
+                  f.author,
+                  f.edition,
+                  shopName(r.shopId),
+                  f.price,
+                  f.salePrice,
+                  f.stockStatus === "outofstock" ? "Out of stock" : f.stockQuantity,
+                  ...feeds.map((feed) => r.listings.find((l) => l.feedId === feed.id)?.label ?? ""),
+                  r.ads ? r.ads.spend.toFixed(2) : "",
+                  r.ads ? r.ads.sales.toFixed(2) : "",
+                ];
+              }),
+            ]);
+          }}
+        >
+          <Download aria-hidden />
+          Download CSV ({num(sorted.length)})
+        </Button>
       </div>
 
       {matches.length === 0 ? (

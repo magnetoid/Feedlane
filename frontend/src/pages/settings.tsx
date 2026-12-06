@@ -18,6 +18,7 @@ import { CHOICE_LABEL } from "@/domain/reducer";
 import type { PluginDef, Shop, ShopPluginChoice } from "@/domain/types";
 import { dateTime, timeAgo } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { clearRead } from "@/state/notices";
 import { useStore } from "@/state/store";
 
 export function SettingsPage() {
@@ -38,6 +39,7 @@ export function SettingsPage() {
             variant="outline"
             onClick={() => {
               reset();
+              clearRead();
               toast.success("Sample data restored", { description: "Switches, rule versions and drafts are back to the sample." });
             }}
           >

@@ -1,4 +1,4 @@
-import { Copy, Search } from "lucide-react";
+import { Copy, Download, Search } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { toast } from "sonner";
@@ -7,6 +7,7 @@ import { FeedAdsTab } from "@/components/feed-ads";
 import { DELIVERY_LABEL, stoppedNote } from "@/components/feed-card";
 import { ChannelTab } from "@/components/channel-results";
 import { HeldNotice, HeldRunReview, PublishingChecksNote } from "@/components/held-run";
+import { OverrideActions } from "@/components/override-actions";
 import { FeedLane } from "@/components/feed-lane";
 import { IssueCard } from "@/components/issue-card";
 import { EmptyState, PageHeader, Panel } from "@/components/page";
@@ -26,6 +27,7 @@ import {
   describeRule,
   issueType,
   isEligibility,
+  isOverride,
   specFor,
   type BuiltOffer,
   type OfferStatus,
@@ -34,6 +36,7 @@ import {
 } from "@/domain/rules";
 import { openRuleset, publishedRuleset, rulesetHistory } from "@/domain/rulesets";
 import type { Feed } from "@/domain/types";
+import { downloadCsv, fileSlug } from "@/lib/csv";
 import { num, timeAgo } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { buildFor, feedCounts, latestArtifact, useRuns } from "@/state/builds";
@@ -303,6 +306,30 @@ function FeedPreview({ feed }: { feed: Feed }) {
               className="w-56 bg-surface pl-8"
             />
           </div>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={matches.length === 0}
+            onClick={() => {
+              const attributes = specFor(feed.destination).attributes.map((a) => a.name);
+              const label = ruleset.status === "published" ? `version ${ruleset.version}` : "draft";
+              downloadCsv(`${fileSlug(feed.name, label, filter === "all" ? "" : filter)}.csv`, [
+                ["Status", ...attributes, "Issues", "Left out by"],
+                ...matches.map((o) => {
+                  const rule = o.excludedBy ? ruleset.rules.find((r) => r.id === o.excludedBy) : undefined;
+                  return [
+                    o.status,
+                    ...attributes.map((a) => (o.status === "excluded" ? (a === "id" || a === "sku" ? o.sku : "") : (o.values[a]?.value ?? ""))),
+                    o.issues.map((i) => issueType(i.code).title).join("; "),
+                    rule && isEligibility(rule) ? rule.label : "",
+                  ];
+                }),
+              ]);
+            }}
+          >
+            <Download aria-hidden />
+            Download CSV ({num(matches.length)})
+          </Button>
         </div>
         {open ? (
           <Segmented
@@ -382,12 +409,19 @@ function OfferDetail({ offer, feed, rules }: { offer: BuiltOffer; feed: Feed; ru
           <code className="font-mono text-xs text-ink-2">{offer.sku}</code>
         </div>
         <OfferPill status={offer.status} />
+        <div className="basis-full">
+          <OverrideActions feed={feed} offer={offer} rules={rules} />
+        </div>
       </div>
 
       {offer.status === "excluded" ? (
         <div className="px-5 py-5 text-ink-2">
           <p className="text-ink">Not in this feed.</p>
-          {excludedBy && isEligibility(excludedBy) && (
+          {excludedBy && isOverride(excludedBy) ? (
+            <p className="mt-1">
+              Left out by an override for this offer{excludedBy.note ? `: ${excludedBy.note}` : "."}
+            </p>
+          ) : excludedBy && isEligibility(excludedBy) && (
             <p className="mt-1">
               Kept out by the rule <span className="font-medium text-ink">{excludedBy.label}</span>:{" "}
               {describeRule(excludedBy).toLowerCase()}.{" "}
@@ -465,8 +499,17 @@ function OfferDetail({ offer, feed, rules }: { offer: BuiltOffer; feed: Feed; ru
                           ? "No rule gave a value"
                           : rule && (
                               <>
-                                {fallback && <span className="text-ink">Fallback: </span>}
-                                {describeRule(rule)}
+                                {isOverride(rule) ? (
+                                  <>
+                                    <span className="font-medium text-ink">Override for this offer</span>
+                                    {rule.note && <span className="block text-xs">{rule.note}</span>}
+                                  </>
+                                ) : (
+                                  <>
+                                    {fallback && <span className="text-ink">Fallback: </span>}
+                                    {describeRule(rule)}
+                                  </>
+                                )}
                                 {rule.origin === "janus" && <span className="block text-xs text-brand">Proposed by Janus</span>}
                               </>
                             )}

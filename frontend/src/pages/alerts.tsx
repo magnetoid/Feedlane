@@ -1,79 +1,40 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { holdSummary } from "@/components/held-run";
 import { PageHeader, Panel, Section } from "@/components/page";
 import { PreviewNote } from "@/components/preview-note";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { ALERT_RULES, MEMBERS, type AlertChannel } from "@/data/previews";
-import { dateTime, plural, timeAgo } from "@/lib/format";
-import { useChannelResultsMap } from "@/state/channel";
-import { useHeldRuns } from "@/state/runs";
+import { dateTime, timeAgo } from "@/lib/format";
+import { useNotices, type NoticeKind } from "@/state/notices";
 import { useScoped } from "@/state/store";
 
 /*
   Preview of alerts: which events send an alert, where alerts go, and the alerts the current
-  sample would have sent, worked out from the same held runs and channel results the rest of
-  the dashboard shows.
+  sample would have sent: the same notices as the inbox in the top bar.
 */
 
 const CHANNEL_LABEL: Record<AlertChannel, string> = { email: "Email", slack: "Slack" };
 
-interface Sent {
-  key: string;
-  rule: string;
-  at: string;
-  title: string;
-  detail: string;
-  link: string;
-}
+// Which alert each kind of notice would send. Shops being set up get no alert.
+const RULE_FOR: Partial<Record<NoticeKind, string>> = {
+  held: "held",
+  disapprovals: "disapprovals",
+  walmart: "walmart",
+  approval: "approval",
+};
 
 export function AlertsPage() {
   const { feeds } = useScoped();
-  const held = useHeldRuns(feeds);
-  const channel = useChannelResultsMap(feeds);
+  const notices = useNotices(feeds);
   const [on, setOn] = useState(() => Object.fromEntries(ALERT_RULES.map((r) => [r.id, r.on])));
   const recipients = MEMBERS.filter((m) => !m.invited && (m.role === "owner" || m.role === "publisher")).map((m) =>
     m.you ? "you" : m.name,
   );
-
-  const sent: Sent[] = [
-    ...held.map((h) => ({
-      key: `held-${h.run.id}`,
-      rule: "held",
-      at: h.run.startedAt,
-      title: `Run held: ${h.feed.name}`,
-      detail: `${holdSummary(h)} Version ${h.live.version} stays live until someone decides.`,
-      link: `/feeds/${h.feed.id}?tab=runs`,
-    })),
-    ...feeds.flatMap((f) => {
-      const r = channel.get(f.id);
-      if (!r) return [];
-      if (f.destination === "google-merchant" && (r.counts.disapproved ?? 0) > 0)
-        return [
-          {
-            key: `gd-${f.id}`,
-            rule: "disapprovals",
-            at: r.asOf,
-            title: `Google disapproved ${plural(r.counts.disapproved!, "offer")}: ${f.name}`,
-            detail: `${plural(r.groups.length, "reason")}, from the issues export imported then.`,
-            link: `/feeds/${f.id}?tab=channel`,
-          },
-        ];
-      if (f.destination === "walmart-us" && (r.counts.rejected ?? 0) > 0)
-        return [
-          {
-            key: `wr-${f.id}`,
-            rule: "walmart",
-            at: r.asOf,
-            title: `Walmart rejected ${plural(r.counts.rejected!, "item")}: ${f.name}`,
-            detail: "Fix them and resubmit only those SKUs from the feed's Walmart results.",
-            link: `/feeds/${f.id}?tab=channel`,
-          },
-        ];
-      return [];
-    }),
-  ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  const sent = notices.flatMap((n) => {
+    const rule = RULE_FOR[n.kind];
+    return rule && on[rule] ? [{ ...n, rule }] : [];
+  });
 
   return (
     <>
@@ -143,10 +104,10 @@ export function AlertsPage() {
         >
           <Panel>
             <ul className="divide-y divide-line">
-              {sent.filter((s) => on[s.rule]).map((s) => {
+              {sent.map((s) => {
                 const rule = ALERT_RULES.find((r) => r.id === s.rule)!;
                 return (
-                  <li key={s.key} className="grid gap-1 px-5 py-3 sm:grid-cols-[8rem_minmax(0,1fr)_auto] sm:gap-4">
+                  <li key={s.id} className="grid gap-1 px-5 py-3 sm:grid-cols-[8rem_minmax(0,1fr)_auto] sm:gap-4">
                     <span className="text-ink-2" title={dateTime(s.at)}>
                       {timeAgo(s.at)}
                     </span>
@@ -160,7 +121,7 @@ export function AlertsPage() {
                   </li>
                 );
               })}
-              {sent.filter((s) => on[s.rule]).length === 0 && <li className="px-5 py-6 text-center text-ink-2">Nothing would have been sent.</li>}
+              {sent.length === 0 && <li className="px-5 py-6 text-center text-ink-2">Nothing would have been sent.</li>}
             </ul>
           </Panel>
         </Section>

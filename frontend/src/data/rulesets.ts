@@ -1,4 +1,4 @@
-import type { NewRule, Rule } from "@/domain/rules";
+import { insertRule, valueOverride, type NewRule, type Rule } from "@/domain/rules";
 import type { RulesState } from "@/domain/rulesets";
 import type { PluginId } from "@/domain/types";
 import type { IssueCode } from "@/domain/rules";
@@ -98,7 +98,16 @@ const exclude = (id: string, category: string, label: string): Rule => ({
 
 const ibGoogle1 = googleTemplate("ibg", "ib");
 const ibGoogle2 = [exclude("ibg-x-events", "Events", "Event tickets"), exclude("ibg-x-subs", "Subscriptions", "Subscriptions"), ...ibGoogle1];
-const ibGoogle3 = [...ibGoogle2.slice(0, 2), exclude("ibg-x-gift", "Gift cards", "Gift cards"), ...ibGoogle1];
+// Version 3 also carries an override: one offer's title, set by hand for a new cover.
+const coverTitle: Rule = {
+  ...(valueOverride("JE-HB-004", "title", "Jane Eyre (2026 Harbour edition), hardback by Charlotte Brontë", "Matches the new cover on the landing page.") as Rule),
+  id: "ibg-ov-1",
+};
+const ibGoogle3 = insertRule(
+  [...ibGoogle2.slice(0, 2), exclude("ibg-x-gift", "Gift cards", "Gift cards"), ...ibGoogle1],
+  coverTitle,
+  "first",
+);
 
 const pilotOnly: Rule = {
   id: "wm-pilot",
@@ -154,7 +163,7 @@ export function initialRules(): RulesState {
         author: owner,
         createdAt: ago(60 * 26 + 10),
         updatedAt: ago(60 * 26 + 10),
-        note: "Exclude gift cards.",
+        note: "Exclude gift cards, and give the Jane Eyre hardback its new cover's title.",
         submittedBy: owner,
         submittedAt: ago(60 * 26 + 5),
         approvedBy: owner,

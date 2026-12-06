@@ -46,7 +46,8 @@ export interface RulesState {
 export type RulesAction =
   | { type: "draft/start"; feedId: string; fromVersion?: number }
   | { type: "draft/update"; feedId: string; rules: Rule[] }
-  | { type: "draft/addRule"; feedId: string; rule: NewRule }
+  | { type: "draft/addRule"; feedId: string; rule: NewRule; position?: "first" | "last" }
+  | { type: "draft/removeRule"; feedId: string; ruleId: string }
   | { type: "draft/discard"; feedId: string }
   | { type: "draft/submit"; feedId: string; note: string; catalogRevision: number }
   | { type: "draft/withdraw"; feedId: string }
@@ -129,9 +130,17 @@ export function applyRules(state: RulesState, action: RulesAction, meta: RulesMe
       const seq = started.seq + 1;
       const rule = { ...action.rule, id: `r-${seq}` } as Rule;
       return {
-        ...replace(started, draft, { ...draft, rules: insertRule(draft.rules, rule), updatedAt: meta.at }),
+        ...replace(started, draft, { ...draft, rules: insertRule(draft.rules, rule, action.position), updatedAt: meta.at }),
         seq,
       };
+    }
+
+    case "draft/removeRule": {
+      if (open?.status === "pending") return state;
+      const started = open ? state : applyRules(state, { type: "draft/start", feedId: action.feedId }, meta);
+      const draft = openRuleset(started, action.feedId)!;
+      if (!draft.rules.some((r) => r.id === action.ruleId)) return state;
+      return replace(started, draft, { ...draft, rules: draft.rules.filter((r) => r.id !== action.ruleId), updatedAt: meta.at });
     }
 
     case "draft/discard": {

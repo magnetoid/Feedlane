@@ -1,6 +1,8 @@
 import { createBrowserRouter, Link, Outlet, RouterProvider } from "react-router";
 import { AppSidebar } from "@/components/app-sidebar";
 import { ChangeProvider, useChange } from "@/components/change-dialog";
+import { CommandSearch } from "@/components/command-search";
+import { Notifications } from "@/components/notifications";
 import { EmptyState } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -12,12 +14,12 @@ import { AddShopPage } from "@/pages/add-shop";
 import { AdvertisingPage } from "@/pages/advertising";
 import { AlertsPage } from "@/pages/alerts";
 import { ApprovalsPage } from "@/pages/approvals";
-import { BulkEditPage } from "@/pages/bulk-edit";
 import { CategoriesPage } from "@/pages/categories";
 import { FeedDetailPage } from "@/pages/feed-detail";
 import { FeedsPage } from "@/pages/feeds";
 import { IssuesPage } from "@/pages/issues";
 import { OverviewPage } from "@/pages/overview";
+import { OverridesPage } from "@/pages/overrides";
 import { ProductsPage } from "@/pages/products";
 import { RunsPage } from "@/pages/runs";
 import { SettingsPage } from "@/pages/settings";
@@ -82,6 +84,10 @@ function Layout() {
               <span className="px-1.5 text-ink-3">/</span>
               <span className="text-ink">{scopeName}</span>
             </span>
+            <div className="ml-auto flex items-center gap-1.5">
+              <CommandSearch />
+              <Notifications />
+            </div>
           </div>
           <WorkspaceBanner />
         </div>
@@ -115,13 +121,13 @@ const router = createBrowserRouter([
       { path: "feeds", element: <FeedsPage /> },
       { path: "feeds/:feedId", element: <FeedDetailPage /> },
       { path: "products", element: <ProductsPage /> },
+      { path: "overrides", element: <OverridesPage /> },
       { path: "issues", element: <IssuesPage /> },
       { path: "approvals", element: <ApprovalsPage /> },
       { path: "runs", element: <RunsPage /> },
       { path: "advertising", element: <AdvertisingPage /> },
       { path: "stock", element: <StockSyncPage /> },
       { path: "categories", element: <CategoriesPage /> },
-      { path: "bulk-edit", element: <BulkEditPage /> },
       { path: "alerts", element: <AlertsPage /> },
       { path: "team", element: <TeamPage /> },
       { path: "settings", element: <SettingsPage /> },

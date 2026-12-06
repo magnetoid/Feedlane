@@ -78,7 +78,6 @@ export type PluginId =
   // Features
   | "janus"
   | "category-mapping"
-  | "bulk-edit"
   | "translations"
   | "title-tests"
   | "stock-sync"

@@ -1,19 +1,4 @@
-import {
-  Bell,
-  CircleAlert,
-  FolderTree,
-  History,
-  LayoutGrid,
-  ListChecks,
-  ListTree,
-  Megaphone,
-  Package,
-  PencilLine,
-  RefreshCw,
-  Settings2,
-  Store,
-  Users,
-} from "lucide-react";
+import { Settings2, Users } from "lucide-react";
 import { NavLink, useLocation } from "react-router";
 import {
   Sidebar,
@@ -35,26 +20,9 @@ import { useChannelResultsMap } from "@/state/channel";
 import { useHeldRuns } from "@/state/runs";
 import { useScoped, useStore } from "@/state/store";
 import { Logo } from "./logo";
+import { NAV, PREVIEWS } from "./nav";
 import { StatusPill } from "./status";
 
-const NAV = [
-  { to: "/", label: "Overview", icon: LayoutGrid, end: true },
-  { to: "/shops", label: "Shops", icon: Store },
-  { to: "/feeds", label: "Feeds", icon: ListTree },
-  { to: "/products", label: "Products", icon: Package },
-  { to: "/issues", label: "Issues", icon: CircleAlert },
-  { to: "/approvals", label: "Approvals", icon: ListChecks },
-  { to: "/runs", label: "Run history", icon: History },
-  { to: "/advertising", label: "Advertising", icon: Megaphone },
-];
-
-// Features shown with sample data before they're released. Each page says so at the top.
-const PREVIEWS = [
-  { to: "/stock", label: "Stock and price sync", icon: RefreshCw },
-  { to: "/categories", label: "Category mapping", icon: FolderTree },
-  { to: "/bulk-edit", label: "Bulk edit", icon: PencilLine },
-  { to: "/alerts", label: "Alerts", icon: Bell },
-];
 
 export function AppSidebar() {
   const { settings, rules, scope, setScope } = useStore();

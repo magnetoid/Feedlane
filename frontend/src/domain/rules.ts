@@ -24,6 +24,8 @@ interface RuleBase {
   id: string;
   /** Who proposed it, when it didn't come from a person editing rules. */
   origin?: "template" | "janus";
+  /** Why the rule is there, as the person who added it put it. Overrides carry one. */
+  note?: string;
 }
 
 export type EligibilityRule = RuleBase & {
@@ -199,7 +201,7 @@ export function describeCondition(c: Condition): string {
 export function describeRule(rule: Rule | NewRule): string {
   switch (rule.kind) {
     case "exclude":
-      return `Exclude when ${describeCondition(rule.when)}`;
+      return isSkuCondition(rule.when) ? `Leave out SKU ${rule.when.value}` : `Exclude when ${describeCondition(rule.when)}`;
     case "include_only":
       return `Only include when ${describeCondition(rule.when)}`;
     case "field": {
@@ -215,8 +217,64 @@ export function describeRule(rule: Rule | NewRule): string {
         .map(([k, v]) => `${k} → ${v}`)
         .join(", ")}`;
     case "fixed":
+      if (rule.when && isSkuCondition(rule.when)) return `"${rule.value}" for SKU ${rule.when.value} only`;
       return rule.when ? `"${rule.value}" when ${describeCondition(rule.when)}` : `Always "${rule.value}"`;
   }
+}
+
+/* ---------- Overrides ---------- */
+
+/*
+  An override changes one offer: a fixed value, or leaving it out, for a single SKU. It's an
+  ordinary rule, so it goes through the draft and approval like any other change. A value
+  override goes first among its attribute's rules, so it wins over the shop's value.
+*/
+
+/** Attributes an override may not change: the offer's identity has to stay stable. */
+export const NOT_OVERRIDABLE = new Set(["id", "sku"]);
+
+/**
+  Attributes a bulk edit may not fill with one value for every offer: identifiers, links,
+  images and prices differ from offer to offer, so one value would be wrong for all but one.
+*/
+export const NOT_BULK_EDITABLE = new Set([
+  ...NOT_OVERRIDABLE,
+  "gtin",
+  "productIdentifiers.ISBN",
+  "link",
+  "image_link",
+  "price",
+  "sale_price",
+  "quantity",
+]);
+
+const isSkuCondition = (c: Condition) => c.field === "sku" && c.op === "is";
+
+/** The SKU a rule applies to, when it's an override for a single offer. */
+export function overrideSku(rule: Rule | NewRule): string | undefined {
+  if (rule.kind === "exclude" && isSkuCondition(rule.when)) return rule.when.value;
+  if (rule.kind === "fixed" && rule.when && isSkuCondition(rule.when)) return rule.when.value;
+  return undefined;
+}
+
+export const isOverride = (rule: Rule | NewRule) => overrideSku(rule) !== undefined;
+
+export function valueOverride(sku: string, attribute: string, value: string, note?: string): NewRule {
+  return { kind: "fixed", attribute, value, when: { field: "sku", op: "is", value: sku }, note: note?.trim() || undefined };
+}
+
+export function leaveOut(sku: string, note?: string): NewRule {
+  return { kind: "exclude", when: { field: "sku", op: "is", value: sku }, label: `Leave out ${sku}`, note: note?.trim() || undefined };
+}
+
+/** What the rules give one variant for one attribute, leaving out the rules in `skip`. */
+export function attributeValue(rules: Rule[], attribute: string, v: SourceVariant, currency = "USD", skip?: Set<string>): string {
+  for (const r of rules) {
+    if (isEligibility(r) || r.attribute !== attribute || skip?.has(r.id)) continue;
+    const result = evaluate(r, v, currency);
+    if (result) return result.value;
+  }
+  return "";
 }
 
 /* ---------- The engine ---------- */
@@ -507,8 +565,15 @@ export function diffBuilds(before: FeedBuild, after: FeedBuild): BuildDiff {
 
 /* ---------- Editing helpers ---------- */
 
-/** Insert a rule where it reads naturally: after the last rule of its kind or attribute. */
-export function insertRule(rules: Rule[], rule: Rule): Rule[] {
+/**
+  Insert a rule where it reads naturally: after the last rule of its kind or attribute, or,
+  with `first`, before the first one, so it's tried before the others.
+*/
+export function insertRule(rules: Rule[], rule: Rule, position: "first" | "last" = "last"): Rule[] {
+  if (position === "first") {
+    const firstIndex = rules.findIndex((r) => slotOf(r) === slotOf(rule));
+    if (firstIndex !== -1) return [...rules.slice(0, firstIndex), rule, ...rules.slice(firstIndex)];
+  }
   const lastIndex = rules.reduce((last, r, i) => {
     const sameSlot = isEligibility(rule) ? isEligibility(r) : !isEligibility(r) && r.attribute === (rule as ValueRule).attribute;
     return sameSlot ? i : last;

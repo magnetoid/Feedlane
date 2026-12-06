@@ -1,4 +1,4 @@
-import { ChevronDown, Sparkles } from "lucide-react";
+import { ChevronDown, Download, Sparkles } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { toast } from "sonner";
@@ -20,6 +20,7 @@ import {
 } from "@/domain/rules";
 import { openRuleset, publishedRuleset } from "@/domain/rulesets";
 import type { Feed } from "@/domain/types";
+import { downloadCsv, fileSlug } from "@/lib/csv";
 import { num, plural, timeAgo } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { buildFor } from "@/state/builds";
@@ -104,6 +105,22 @@ export function IssueCard({
           <span>
             Field <code className="font-mono text-ink">{group.attribute}</code>
           </span>
+          <button
+            type="button"
+            className="inline-flex items-center gap-1 text-brand underline-offset-4 hover:underline"
+            onClick={() =>
+              downloadCsv(`${fileSlug(feed.name, group.title)}.csv`, [
+                ["SKU", "Product", "Field", "In the feed", "Status", "Product page"],
+                ...group.offerKeys.map((k) => {
+                  const o = build.byKey.get(k)!;
+                  return [o.sku, o.name, group.attribute, exampleValue(group.code, group.attribute, o), o.status, o.variant.fields.permalink];
+                }),
+              ])
+            }
+          >
+            <Download className="size-3.5" aria-hidden />
+            Download all {num(group.offerKeys.length)} as CSV
+          </button>
         </div>
 
         <Collapsible open={open} onOpenChange={setOpen} className="mt-3">

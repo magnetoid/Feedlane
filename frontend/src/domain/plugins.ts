@@ -472,7 +472,6 @@ const ENTRIES: Entry[] = [
 
   /* ---------- More features (previews with sample data) ---------- */
   placeholder("category-mapping", "Category mapping", "feature", "Maps each shop category to the channels' own categories once, for every feed.", { stage: "next", connection: undefined }),
-  placeholder("bulk-edit", "Bulk edit and overrides", "feature", "Changes feed values for chosen offers without touching the store, with approval.", { connection: undefined }),
   placeholder("translations", "Translations", "feature", "Translates titles and descriptions for feeds in another language.", { connection: undefined }),
   placeholder("title-tests", "Title tests", "feature", "Tries two title templates on halves of a feed and compares clicks.", { connection: undefined }),
   placeholder("stock-sync", "Stock and price sync", "feature", "Keeps stock and prices the same on every channel, with buffers and stock locations.", { stage: "next", connection: undefined }),
@@ -514,7 +513,7 @@ export const GROUPS: Record<PluginDef["category"], Record<string, PluginId[]>> =
   },
   feature: {
     Assistant: ["janus"],
-    "Catalog tools": ["category-mapping", "bulk-edit", "translations", "title-tests"],
+    "Catalog tools": ["category-mapping", "translations", "title-tests"],
     Operations: ["stock-sync", "alerts", "order-import", "repricing"],
   },
 };
