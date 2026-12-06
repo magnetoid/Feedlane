@@ -1,5 +1,5 @@
 import { HeldRunReview } from "@/components/held-run";
-import { EmptyState, PageHeader, Panel } from "@/components/page";
+import { EmptyState, PageHeader } from "@/components/page";
 import { RunsTable } from "@/components/runs-table";
 import { useRuns } from "@/state/builds";
 import { useHeldRuns } from "@/state/runs";
@@ -26,9 +26,7 @@ export function RunsPage() {
       {runs.length === 0 ? (
         <EmptyState title="No runs yet" />
       ) : (
-        <Panel className="overflow-x-auto">
-          <RunsTable runs={runs} feeds={feeds} />
-        </Panel>
+        <RunsTable runs={runs} feeds={feeds} />
       )}
     </>
   );

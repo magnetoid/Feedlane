@@ -200,22 +200,39 @@ export function ProductsPage() {
         </EmptyState>
       ) : (
         <>
-          <Panel>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="pl-5">Product</TableHead>
-                  <TableHead className="text-right">Price</TableHead>
-                  <TableHead>Stock</TableHead>
-                  {destinations.map((d) => (
-                    <TableHead key={d}>{plugin(d).shortName ?? plugin(d).name}</TableHead>
+          <div className="@container">
+            <Panel className="hidden @min-[48rem]:block">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="pl-5">Product</TableHead>
+                    <TableHead className="text-right">Price</TableHead>
+                    <TableHead>Stock</TableHead>
+                    {destinations.map((d) => (
+                      <TableHead key={d}>{plugin(d).shortName ?? plugin(d).name}</TableHead>
+                    ))}
+                    {counts.advertised > 0 && <TableHead className="pr-5 text-right">Ad spend, 30 days</TableHead>}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {shown.map((row) => (
+                    <ProductTableRow
+                      key={`${row.shopId}:${row.key}`}
+                      row={row}
+                      destinations={destinations}
+                      showShop={shops.length > 1}
+                      shopName={shopName(row.shopId)}
+                      showAds={counts.advertised > 0}
+                      onOpen={() => setOpenKey(row.key)}
+                    />
                   ))}
-                  {counts.advertised > 0 && <TableHead className="pr-5 text-right">Ad spend, 30 days</TableHead>}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+                </TableBody>
+              </Table>
+            </Panel>
+            <Panel className="@min-[48rem]:hidden">
+              <ul className="divide-y divide-line">
                 {shown.map((row) => (
-                  <ProductTableRow
+                  <ProductListItem
                     key={`${row.shopId}:${row.key}`}
                     row={row}
                     destinations={destinations}
@@ -225,9 +242,9 @@ export function ProductsPage() {
                     onOpen={() => setOpenKey(row.key)}
                   />
                 ))}
-              </TableBody>
-            </Table>
-          </Panel>
+              </ul>
+            </Panel>
+          </div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs text-ink-2">
               Showing {num(shown.length)} of {plural(matches.length, "product")}.
@@ -302,6 +319,67 @@ function ProductTableRow({
         </TableCell>
       )}
     </TableRow>
+  );
+}
+
+/* One product where the table doesn't fit: name and price, then stock and each channel, labelled. */
+function ProductListItem({
+  row,
+  destinations,
+  showShop,
+  shopName,
+  showAds,
+  onOpen,
+}: {
+  row: ProductRow;
+  destinations: PluginId[];
+  showShop: boolean;
+  shopName: string;
+  showAds: boolean;
+  onOpen: () => void;
+}) {
+  const f = row.variant.fields;
+  return (
+    <li className="px-4 py-3">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <button
+            type="button"
+            onClick={onOpen}
+            className="text-left font-medium text-ink underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
+          >
+            {row.name}
+          </button>
+          <span className="block text-xs text-ink-2">
+            {row.sku}
+            {showShop && <>, {shopName}</>}
+          </span>
+          <span className="block text-xs text-ink-2">
+            {STOCK[f.stockStatus] ?? f.stockStatus}
+            {f.stockStatus === "instock" && <span className="tabular"> ({f.stockQuantity})</span>}
+          </span>
+        </div>
+        <div className="tabular shrink-0 text-right">
+          <Price price={f.price} sale={f.salePrice} />
+        </div>
+      </div>
+      <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+        {destinations.map((d) => {
+          const listing = row.listings.find((l) => l.destination === d);
+          return (
+            <span key={d} className="inline-flex items-center gap-1.5">
+              <span className="text-xs text-ink-2">{plugin(d).shortName ?? plugin(d).name}</span>
+              {listing ? <ListingPill listing={listing} /> : <span className="text-xs text-ink-3">No feed</span>}
+            </span>
+          );
+        })}
+        {showAds && row.ads && (
+          <span className="tabular text-xs text-ink-2">
+            Ad spend <span className="text-ink">{money(row.ads.spend)}</span>
+          </span>
+        )}
+      </div>
+    </li>
   );
 }
 

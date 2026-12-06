@@ -234,9 +234,7 @@ function FeedDetail({ feed }: { feed: Feed }) {
           {runs.length === 0 ? (
             <EmptyState title="No runs yet" />
           ) : (
-            <Panel className="overflow-x-auto">
-              <RunsTable runs={runs} feeds={settings.feeds} showFeed={false} />
-            </Panel>
+            <RunsTable runs={runs} feeds={settings.feeds} showFeed={false} />
           )}
         </TabsContent>
       </Tabs>
