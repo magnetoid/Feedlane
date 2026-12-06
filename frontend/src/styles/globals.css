@@ -14,6 +14,10 @@
   and always appear with a text label, never on their own.
 
   Radii follow hierarchy: controls are tightest, cards a little softer, overlays softest.
+
+  The sidebar is the road the merchant drives along: dark asphalt, with a dashed lane
+  marking beside the page they're on, the same marking the feed lanes use. Its text and
+  status colours are lighter steps chosen for the dark ground; each clears 4.5:1 on it.
 */
 :root {
   color-scheme: light;
@@ -53,6 +57,17 @@
   --series-sales: #0a8f85;
   --series-spend: #6a4ce2;
 
+  --asphalt: #17212a;
+  --asphalt-raised: #202c36;
+  --asphalt-active: #263541;
+  --asphalt-line: #2b3843;
+  --asphalt-ink: #eef2f5;
+  --asphalt-ink-2: #b4c0ca;
+  --asphalt-ink-3: #8d9ba7;
+  --lane-mark: #4cc4b6;
+  --asphalt-warn: #f2c06b;
+  --asphalt-error: #f39b94;
+
   --radius-control: 6px;
   --radius-card: 10px;
   --radius-overlay: 14px;
@@ -78,14 +93,14 @@
   --ring: var(--brand);
   --radius: var(--radius-card);
 
-  --sidebar: var(--surface);
-  --sidebar-foreground: var(--ink);
-  --sidebar-primary: var(--brand);
-  --sidebar-primary-foreground: var(--brand-fg);
-  --sidebar-accent: var(--hover);
-  --sidebar-accent-foreground: var(--ink);
-  --sidebar-border: var(--line);
-  --sidebar-ring: var(--brand);
+  --sidebar: var(--asphalt);
+  --sidebar-foreground: var(--asphalt-ink-2);
+  --sidebar-primary: var(--lane-mark);
+  --sidebar-primary-foreground: var(--asphalt);
+  --sidebar-accent: var(--asphalt-raised);
+  --sidebar-accent-foreground: var(--asphalt-ink);
+  --sidebar-border: var(--asphalt-line);
+  --sidebar-ring: var(--lane-mark);
 
   --chart-1: var(--brand);
   --chart-2: var(--st-info);
@@ -146,6 +161,17 @@
   --color-brand-strong: var(--brand-strong);
   --color-brand-soft: var(--brand-soft);
 
+  --color-asphalt: var(--asphalt);
+  --color-asphalt-raised: var(--asphalt-raised);
+  --color-asphalt-active: var(--asphalt-active);
+  --color-asphalt-line: var(--asphalt-line);
+  --color-asphalt-ink: var(--asphalt-ink);
+  --color-asphalt-ink-2: var(--asphalt-ink-2);
+  --color-asphalt-ink-3: var(--asphalt-ink-3);
+  --color-lane-mark: var(--lane-mark);
+  --color-asphalt-warn: var(--asphalt-warn);
+  --color-asphalt-error: var(--asphalt-error);
+
   --color-live: var(--st-live);
   --color-live-soft: var(--st-live-soft);
   --color-warn: var(--st-warn);
@@ -184,6 +210,22 @@
   .tabular {
     font-variant-numeric: tabular-nums;
   }
+}
+
+/* The page you're on: a dashed lane marking along the left edge of its sidebar item. */
+.nav-lane::before {
+  content: "";
+  position: absolute;
+  top: 7px;
+  bottom: 7px;
+  left: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(to bottom, var(--lane-mark) 0 6px, transparent 6px 10px);
+  opacity: 0;
+}
+.nav-lane[data-active="true"]::before {
+  opacity: 1;
 }
 
 /* The lane: dashed markings that run once when a feed lane first appears. */

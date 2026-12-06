@@ -1,4 +1,3 @@
-import { Settings2, Users } from "lucide-react";
 import { NavLink, useLocation } from "react-router";
 import {
   Sidebar,
@@ -13,19 +12,25 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
-import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { effectiveShop, workspaceState } from "@/domain/effective";
+import { workspaceState } from "@/domain/effective";
 import { usePublishedBuilds } from "@/state/builds";
 import { useChannelResultsMap } from "@/state/channel";
 import { useHeldRuns } from "@/state/runs";
 import { useScoped, useStore } from "@/state/store";
 import { Logo } from "./logo";
-import { NAV, PREVIEWS } from "./nav";
+import { NAV, PREVIEWS, WORKSPACE, type NavItem } from "./nav";
 import { StatusPill } from "./status";
 
+/*
+  The sidebar is dark asphalt; the page you're on gets a dashed lane marking. Which shops are
+  shown is chosen in the top bar, next to the page it changes.
+*/
+
+const ITEM =
+  "nav-lane relative h-9 gap-2.5 text-asphalt-ink-2 hover:bg-asphalt-raised hover:text-asphalt-ink data-[active=true]:bg-asphalt-active data-[active=true]:font-medium data-[active=true]:text-asphalt-ink [&>svg]:text-asphalt-ink-3 data-[active=true]:[&>svg]:text-lane-mark";
 
 export function AppSidebar() {
-  const { settings, rules, scope, setScope } = useStore();
+  const { settings, rules } = useStore();
   const { shops, feeds, feedIds } = useScoped();
   const builds = usePublishedBuilds(feeds);
   const { pathname } = useLocation();
@@ -42,120 +47,74 @@ export function AppSidebar() {
 
   const isActive = (to: string, end?: boolean) => (end ? pathname === to : pathname.startsWith(to));
 
+  const badge = (to: string) => {
+    if (to === "/issues" && errorCount > 0)
+      return (
+        <SidebarMenuBadge className="text-asphalt-error" aria-label={`${errorCount} kinds of error`}>
+          {errorCount}
+        </SidebarMenuBadge>
+      );
+    if (to === "/runs" && heldCount > 0)
+      return (
+        <SidebarMenuBadge className="text-asphalt-warn" aria-label={`${heldCount} held ${heldCount === 1 ? "run" : "runs"} to review`}>
+          {heldCount}
+        </SidebarMenuBadge>
+      );
+    if (to === "/approvals" && waiting > 0)
+      return (
+        <SidebarMenuBadge className="text-asphalt-warn" aria-label={`${waiting} waiting for approval`}>
+          {waiting}
+        </SidebarMenuBadge>
+      );
+    return null;
+  };
+
+  const items = (list: NavItem[]) => (
+    <SidebarMenu className="gap-0.5">
+      {list.map((item) => (
+        <SidebarMenuItem key={item.to}>
+          <SidebarMenuButton asChild isActive={isActive(item.to, item.end)} className={ITEM}>
+            <NavLink to={item.to} end={item.end}>
+              <item.icon />
+              <span>{item.label}</span>
+            </NavLink>
+          </SidebarMenuButton>
+          {badge(item.to)}
+        </SidebarMenuItem>
+      ))}
+    </SidebarMenu>
+  );
+
   return (
-    <Sidebar>
-      <SidebarHeader className="gap-4 px-4 pt-5 pb-3">
-        <Logo />
-        <div className="flex items-center justify-between gap-2">
-          <span className="truncate font-medium text-ink">{settings.workspace.name}</span>
+    <Sidebar className="border-r-0">
+      <SidebarHeader className="gap-3 px-4 pt-5 pb-3">
+        <Logo tone="dark" />
+        <div className="flex min-h-6 items-center justify-between gap-2">
+          <span className="truncate font-medium text-asphalt-ink">{settings.workspace.name}</span>
           {ws.status !== "on" && <StatusPill status={ws.status} kind="workspace" />}
-        </div>
-        <div className="space-y-1.5">
-          <label htmlFor="shop-scope" className="text-xs text-ink-2">
-            Showing
-          </label>
-          <Select value={scope} onValueChange={setScope}>
-            <SelectTrigger id="shop-scope" className="w-full bg-surface">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All shops</SelectItem>
-              <SelectSeparator />
-              {settings.shops.map((shop) => {
-                const eff = effectiveShop(settings, shop.id);
-                return (
-                  <SelectItem key={shop.id} value={shop.id}>
-                    {shop.name}
-                    {eff.status !== "on" && <span className="text-ink-2">(paused)</span>}
-                  </SelectItem>
-                );
-              })}
-            </SelectContent>
-          </Select>
         </div>
       </SidebarHeader>
 
-      <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {NAV.map((item) => (
-                <SidebarMenuItem key={item.to}>
-                  <SidebarMenuButton asChild isActive={isActive(item.to, item.end)}>
-                    <NavLink to={item.to} end={item.end}>
-                      <item.icon />
-                      <span>{item.label}</span>
-                    </NavLink>
-                  </SidebarMenuButton>
-                  {item.to === "/issues" && errorCount > 0 && (
-                    <SidebarMenuBadge className="text-error" aria-label={`${errorCount} kinds of error`}>
-                      {errorCount}
-                    </SidebarMenuBadge>
-                  )}
-                  {item.to === "/runs" && heldCount > 0 && (
-                    <SidebarMenuBadge className="text-warn" aria-label={`${heldCount} held ${heldCount === 1 ? "run" : "runs"} to review`}>
-                      {heldCount}
-                    </SidebarMenuBadge>
-                  )}
-                  {item.to === "/approvals" && waiting > 0 && (
-                    <SidebarMenuBadge className="text-warn" aria-label={`${waiting} waiting for approval`}>
-                      {waiting}
-                    </SidebarMenuBadge>
-                  )}
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
+      <SidebarContent className="gap-1">
+        <SidebarGroup className="py-1">
+          <SidebarGroupContent>{items(NAV)}</SidebarGroupContent>
         </SidebarGroup>
 
-        <SidebarGroup>
-          <SidebarGroupLabel>Previews</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {PREVIEWS.map((item) => (
-                <SidebarMenuItem key={item.to}>
-                  <SidebarMenuButton asChild isActive={isActive(item.to)}>
-                    <NavLink to={item.to}>
-                      <item.icon />
-                      <span>{item.label}</span>
-                    </NavLink>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
+        <SidebarGroup className="py-1">
+          <SidebarGroupLabel className="text-asphalt-ink-3">Previews</SidebarGroupLabel>
+          <SidebarGroupContent>{items(PREVIEWS)}</SidebarGroupContent>
         </SidebarGroup>
 
-        <SidebarGroup>
-          <SidebarGroupLabel>Workspace</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={isActive("/team")}>
-                  <NavLink to="/team">
-                    <Users />
-                    <span>Team</span>
-                  </NavLink>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={isActive("/settings")}>
-                  <NavLink to="/settings">
-                    <Settings2 />
-                    <span>Settings</span>
-                  </NavLink>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroupContent>
+        <SidebarGroup className="py-1">
+          <SidebarGroupLabel className="text-asphalt-ink-3">Workspace</SidebarGroupLabel>
+          <SidebarGroupContent>{items(WORKSPACE)}</SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter className="px-4 pb-4">
-        <p className="text-xs leading-relaxed text-ink-2">
-          Sample data. Switches and rule changes are saved in this browser only.
+      <SidebarFooter className="border-t border-asphalt-line px-4 py-3">
+        <p className="text-xs leading-relaxed text-asphalt-ink-3">
+          Sample data, saved in this browser only. Settings revision <span className="tabular">{settings.revision}</span>.
         </p>
-        <p className="tabular text-xs text-ink-3">Settings revision {settings.revision}</p>
       </SidebarFooter>
     </Sidebar>
   );

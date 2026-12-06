@@ -138,9 +138,9 @@ function FeedDetail({ feed }: { feed: Feed }) {
           </>
         }
       >
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <EffectiveState effective={eff} kind="feed" />
-          <span className="text-ink-2">
+        <div className="mt-3 flex items-start gap-3">
+          <EffectiveState effective={eff} kind="feed" className="shrink-0" />
+          <span className="min-w-0 pt-px text-ink-2">
             Feed version {artifact.version} generated {timeAgo(artifact.generatedAt)}, on rules version {published.version}.
             {feed.lastFetchedAt && <> Google last requested the file {timeAgo(feed.lastFetchedAt)}.</>}
           </span>
@@ -159,8 +159,8 @@ function FeedDetail({ feed }: { feed: Feed }) {
       </Panel>
 
       <Tabs value={tab} onValueChange={setTab} className="mt-8">
-        <div className="overflow-x-auto">
-          <TabsList>
+        <div className="overflow-x-auto border-b border-line">
+          <TabsList variant="line" className="gap-5 p-0 group-data-[orientation=horizontal]/tabs:h-11">
             <TabsTrigger value="preview">Preview</TabsTrigger>
             <TabsTrigger value="rules">
               Rules

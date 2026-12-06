@@ -4,6 +4,7 @@ import { ChangeProvider, useChange } from "@/components/change-dialog";
 import { CommandSearch } from "@/components/command-search";
 import { Notifications } from "@/components/notifications";
 import { EmptyState } from "@/components/page";
+import { ScopePicker } from "@/components/scope-picker";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
@@ -67,23 +68,17 @@ function WorkspaceBanner() {
 }
 
 function Layout() {
-  const { settings, scope } = useStore();
   useSubmissionNotices();
-  const scopeName = scope === "all" ? "All shops" : settings.shops.find((s) => s.id === scope)?.name;
 
   return (
     <SidebarProvider>
       <AppSidebar />
       <SidebarInset className="min-w-0 bg-paper">
         <div className="sticky top-0 z-20 bg-paper/95 backdrop-blur supports-[backdrop-filter]:bg-paper/80">
-          <div className="flex h-12 items-center gap-2 border-b border-line px-4 md:px-8">
-            <SidebarTrigger className="-ml-1.5" />
+          <div className="flex h-14 items-center gap-2 border-b border-line px-4 md:px-8">
+            <SidebarTrigger className="-ml-1.5 text-ink-2" />
             <Separator orientation="vertical" className="mx-1 data-[orientation=vertical]:h-4" />
-            <span className="text-ink-2">
-              {settings.workspace.name}
-              <span className="px-1.5 text-ink-3">/</span>
-              <span className="text-ink">{scopeName}</span>
-            </span>
+            <ScopePicker />
             <div className="ml-auto flex items-center gap-1.5">
               <CommandSearch />
               <Notifications />
