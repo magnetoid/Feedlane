@@ -132,6 +132,38 @@ export function ProductsPage() {
             stands in every channel. {plural(counts.attention, "product")} {counts.attention === 1 ? "needs" : "need"} attention.
           </>
         }
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={sorted.length === 0}
+            onClick={() => {
+              downloadCsv(`${fileSlug(scope === "all" ? "all shops" : (shops[0]?.name ?? ""), "products", view)}.csv`, [
+                ["Product", "SKU", "ISBN", "Author", "Edition", "Shop", "Price", "Sale price", "Stock", ...feeds.map((f) => f.name), "Ad spend, 30 days", "Ad sales, 30 days"],
+                ...sorted.map((r) => {
+                  const f = r.variant.fields;
+                  return [
+                    r.name,
+                    r.sku,
+                    f.isbn,
+                    f.author,
+                    f.edition,
+                    shopName(r.shopId),
+                    f.price,
+                    f.salePrice,
+                    f.stockStatus === "outofstock" ? "Out of stock" : f.stockQuantity,
+                    ...feeds.map((feed) => r.listings.find((l) => l.feedId === feed.id)?.label ?? ""),
+                    r.ads ? r.ads.spend.toFixed(2) : "",
+                    r.ads ? r.ads.sales.toFixed(2) : "",
+                  ];
+                }),
+              ]);
+            }}
+          >
+            <Download aria-hidden />
+            Download CSV ({num(sorted.length)})
+          </Button>
+        }
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -160,37 +192,6 @@ export function ProductsPage() {
             className="w-64 bg-surface pl-8"
           />
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          className="ml-auto"
-          disabled={sorted.length === 0}
-          onClick={() => {
-            downloadCsv(`${fileSlug(scope === "all" ? "all shops" : (shops[0]?.name ?? ""), "products", view)}.csv`, [
-              ["Product", "SKU", "ISBN", "Author", "Edition", "Shop", "Price", "Sale price", "Stock", ...feeds.map((f) => f.name), "Ad spend, 30 days", "Ad sales, 30 days"],
-              ...sorted.map((r) => {
-                const f = r.variant.fields;
-                return [
-                  r.name,
-                  r.sku,
-                  f.isbn,
-                  f.author,
-                  f.edition,
-                  shopName(r.shopId),
-                  f.price,
-                  f.salePrice,
-                  f.stockStatus === "outofstock" ? "Out of stock" : f.stockQuantity,
-                  ...feeds.map((feed) => r.listings.find((l) => l.feedId === feed.id)?.label ?? ""),
-                  r.ads ? r.ads.spend.toFixed(2) : "",
-                  r.ads ? r.ads.sales.toFixed(2) : "",
-                ];
-              }),
-            ]);
-          }}
-        >
-          <Download aria-hidden />
-          Download CSV ({num(sorted.length)})
-        </Button>
       </div>
 
       {matches.length === 0 ? (

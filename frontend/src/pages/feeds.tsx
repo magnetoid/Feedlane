@@ -37,8 +37,7 @@ export function FeedsPage() {
                 <TableHead className="pl-5">Feed</TableHead>
                 <TableHead>In effect</TableHead>
                 <TableHead className="text-right">Published</TableHead>
-                <TableHead className="text-right">Invalid</TableHead>
-                <TableHead className="text-right">With warnings</TableHead>
+                <TableHead>Problems</TableHead>
                 <TableHead>On the channel</TableHead>
                 <TableHead>Rules</TableHead>
                 <TableHead className="pr-5 text-right">Last generated</TableHead>
@@ -69,11 +68,21 @@ export function FeedsPage() {
                       {num(counts.published)}
                       <span className="text-ink-2"> of {num(counts.eligible)}</span>
                     </TableCell>
-                    <TableCell className={`tabular text-right ${build.counts.invalid ? "font-medium text-error" : "text-ink-2"}`}>
-                      {num(build.counts.invalid)}
-                    </TableCell>
-                    <TableCell className={`tabular text-right ${build.counts.warnings ? "text-warn" : "text-ink-2"}`}>
-                      {num(build.counts.warnings)}
+                    <TableCell className="tabular">
+                      {build.counts.invalid === 0 && build.counts.warnings === 0 ? (
+                        <span className="text-ink-2">None</span>
+                      ) : (
+                        <Link to={`/feeds/${feed.id}?tab=issues`} className="group block underline-offset-4">
+                          {build.counts.invalid > 0 ? (
+                            <span className="block font-medium text-error group-hover:underline">{num(build.counts.invalid)} invalid</span>
+                          ) : (
+                            <span className="block text-ink-2">None invalid</span>
+                          )}
+                          {build.counts.warnings > 0 && (
+                            <span className="block text-xs text-warn">{num(build.counts.warnings)} with warnings</span>
+                          )}
+                        </Link>
+                      )}
                     </TableCell>
                     <TableCell>
                       <Link to={`/feeds/${feed.id}?tab=channel`} className="tabular text-ink underline-offset-4 hover:underline">

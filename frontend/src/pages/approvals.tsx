@@ -38,7 +38,8 @@ export function ApprovalsPage() {
       <div className="space-y-10">
         {newFeeds.length > 0 && (
           <Section
-            title={`New feeds waiting for their starting rules (${newFeeds.length})`}
+            title="New feeds waiting for their starting rules"
+            count={newFeeds.length}
             description="Feeds from shops being set up. Each publishes its first version once its starting rules are approved."
           >
             <Panel>
@@ -59,7 +60,7 @@ export function ApprovalsPage() {
           </Section>
         )}
 
-        <Section title={`Waiting for approval (${pending.length})`} description="Oldest first.">
+        <Section title="Waiting for approval" count={pending.length} description="Oldest first.">
           {pending.length === 0 ? (
             <EmptyState title="Nothing is waiting for approval">
               Submitted rule changes show up here with what they'd change in the feed.
@@ -73,7 +74,7 @@ export function ApprovalsPage() {
           )}
         </Section>
 
-        <Section title={`Drafts in progress (${drafts.length})`}>
+        <Section title="Drafts in progress" count={drafts.length}>
           {drafts.length === 0 ? (
             <EmptyState title="No drafts open">Open a feed's rules and choose Edit rules to start one.</EmptyState>
           ) : (

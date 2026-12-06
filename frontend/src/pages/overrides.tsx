@@ -66,7 +66,8 @@ export function OverridesPage() {
 
       <div className="space-y-10">
         <Section
-          title={`Overrides (${rows.length})`}
+          title="Overrides"
+          count={rows.length}
           description="One value for one offer, or one offer left out. Add one from an offer in a feed's preview."
         >
           {rows.length === 0 ? (
