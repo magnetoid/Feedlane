@@ -14,19 +14,26 @@ import { useStore } from "./store";
   edited, so builds are cached by the rules array itself.
 */
 
+const sourceKey = (feed: Feed) => `${feed.id}:${feed.sourceSnapshot ?? ""}:${feed.confirmedMatches?.join(",") ?? ""}`;
+
 const sources = new Map<string, SourceVariant[]>();
 
 /**
  * The source catalog a feed builds from: the sample import, or a newer one its latest version
  * used, with the last 30 days of results from the campaigns advertising the feed's offers.
+ * A Walmart match someone confirmed no longer counts as a mismatch.
  */
 export function sourceFor(feed: Feed): SourceVariant[] {
-  const key = `${feed.id}:${feed.sourceSnapshot ?? ""}`;
+  const key = sourceKey(feed);
   let source = sources.get(key);
   if (!source) {
     const imported = feed.sourceSnapshot ? snapshotCatalog(feed.sourceSnapshot) : catalogFor(feed.shopId);
     const campaigns = sampleCampaigns().filter((c) => c.feedId === feed.id);
     source = campaigns.length ? withAdResults(imported, productResults(campaigns, 30)) : imported;
+    if (feed.confirmedMatches?.length) {
+      const confirmed = new Set(feed.confirmedMatches);
+      source = source.map((v) => (confirmed.has(v.key) ? { ...v, walmartMatchTitle: undefined } : v));
+    }
     sources.set(key, source);
   }
   return source;
@@ -37,7 +44,7 @@ const cache = new WeakMap<Rule[], Map<string, FeedBuild>>();
 export function buildFor(feed: Feed, rules: Rule[]): FeedBuild {
   let byFeed = cache.get(rules);
   if (!byFeed) cache.set(rules, (byFeed = new Map()));
-  const key = `${feed.id}:${feed.sourceSnapshot ?? ""}`;
+  const key = sourceKey(feed);
   let build = byFeed.get(key);
   if (!build) byFeed.set(key, (build = buildFeed(sourceFor(feed), rules, feed.destination, feed.currency)));
   return build;

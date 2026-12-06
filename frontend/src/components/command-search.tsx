@@ -117,7 +117,7 @@ function SearchBox({ close }: { close: () => void }) {
       ...PREVIEWS.map((p) => ({ ...p, detail: "Preview" })),
       ...WORKSPACE,
       { to: "/shops/new", label: "Add a shop", icon: Plus },
-      { to: "/settings#plugins", label: "Plugins", icon: FileText, detail: "Settings" },
+      { to: "#settings/plugins", label: "Plugins", icon: FileText, detail: "Settings" },
     ];
     for (const p of pages) {
       const detail = "detail" in p ? (p.detail as string) : undefined;

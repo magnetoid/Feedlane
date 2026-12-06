@@ -1,4 +1,5 @@
-import { createBrowserRouter, Link, Outlet, RouterProvider } from "react-router";
+import { createBrowserRouter, Link, Navigate, Outlet, RouterProvider, useLocation } from "react-router";
+import { SettingsDialog } from "@/components/settings-dialog";
 import { AppSidebar } from "@/components/app-sidebar";
 import { ChangeProvider, useChange } from "@/components/change-dialog";
 import { CommandSearch } from "@/components/command-search";
@@ -11,6 +12,7 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/s
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { workspaceState } from "@/domain/effective";
+import { ActivityPage } from "@/pages/activity";
 import { AddShopPage } from "@/pages/add-shop";
 import { AdvertisingPage } from "@/pages/advertising";
 import { AlertsPage } from "@/pages/alerts";
@@ -23,7 +25,6 @@ import { OverviewPage } from "@/pages/overview";
 import { OverridesPage } from "@/pages/overrides";
 import { ProductsPage } from "@/pages/products";
 import { RunsPage } from "@/pages/runs";
-import { SettingsPage } from "@/pages/settings";
 import { ShopSetupPage } from "@/pages/shop-setup";
 import { ShopsPage } from "@/pages/shops";
 import { StockSyncPage } from "@/pages/stock-sync";
@@ -89,9 +90,16 @@ function Layout() {
         <div className="mx-auto w-full max-w-[1240px] px-4 py-7 md:px-8 md:py-9">
           <Outlet />
         </div>
+        <SettingsDialog />
       </SidebarInset>
     </SidebarProvider>
   );
+}
+
+/* Old /settings addresses open the popup over the overview. */
+function SettingsRedirect() {
+  const { hash } = useLocation();
+  return <Navigate to={{ pathname: "/", hash: hash ? `#settings/${hash.slice(1)}` : "#settings" }} replace />;
 }
 
 function NotFound() {
@@ -124,8 +132,9 @@ const router = createBrowserRouter([
       { path: "stock", element: <StockSyncPage /> },
       { path: "categories", element: <CategoriesPage /> },
       { path: "alerts", element: <AlertsPage /> },
+      { path: "activity", element: <ActivityPage /> },
       { path: "team", element: <TeamPage /> },
-      { path: "settings", element: <SettingsPage /> },
+      { path: "settings", element: <SettingsRedirect /> },
       { path: "*", element: <NotFound /> },
     ],
   },

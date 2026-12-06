@@ -1,3 +1,4 @@
+import { SettingsLink } from "@/components/settings-dialog";
 import { Check } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
@@ -599,9 +600,9 @@ function DestinationsStep({
         </div>
         <p className="mt-3 text-xs text-ink-2">
           {planned} more marketplaces and shopping channels are planned.{" "}
-          <Link to="/settings#plugins" className="text-brand underline-offset-4 hover:underline">
+          <SettingsLink target="plugins" className="text-brand underline-offset-4 hover:underline">
             See them in Settings
-          </Link>
+          </SettingsLink>
         </p>
       </fieldset>
     </StepPanel>

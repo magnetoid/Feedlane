@@ -398,6 +398,68 @@ function evaluate(rule: ValueRule, v: SourceVariant, currency: string): Attribut
   }
 }
 
+/* ---------- Trace: how one value came to be ---------- */
+
+export interface TraceStep {
+  rule: ValueRule;
+  /** "used" gave the value; "skipped" was tried and gave nothing; "unreached" comes after the one that was used. */
+  outcome: "used" | "skipped" | "unreached";
+  value?: string;
+  /** Why a skipped rule gave nothing. */
+  reason?: string;
+  /** What the rule read from the shop: one field, or each token of a template. */
+  reads: { field: SourceField; value: string }[];
+}
+
+function readsOf(rule: ValueRule, v: SourceVariant): TraceStep["reads"] {
+  if (rule.kind === "field" || rule.kind === "lookup") return [{ field: rule.from, value: v.fields[rule.from] }];
+  if (rule.kind === "template") {
+    const fields = [...rule.template.matchAll(/\{(\w+)\}/g)].map((m) => (m[1] === "edition_code" ? "edition" : m[1]));
+    return [...new Set(fields)].filter((f): f is SourceField => f in v.fields).map((field) => ({ field, value: v.fields[field] }));
+  }
+  return rule.when ? [{ field: rule.when.field, value: v.fields[rule.when.field] }] : [];
+}
+
+function whyNothing(rule: ValueRule, v: SourceVariant): string {
+  switch (rule.kind) {
+    case "field": {
+      const raw = v.fields[rule.from];
+      if (!raw) return `${SOURCE_FIELDS[rule.from].label} is empty in the shop`;
+      return `"${raw}" fails the ISBN-13 check`;
+    }
+    case "lookup": {
+      const raw = v.fields[rule.from];
+      return raw ? `There's no translation for "${raw}"` : `${SOURCE_FIELDS[rule.from].label} is empty in the shop`;
+    }
+    case "template":
+      return "The template came out empty";
+    case "fixed":
+      return rule.when ? `It only applies when ${describeCondition(rule.when)}` : "It has no value";
+  }
+}
+
+/** Every rule for one attribute in the order Feedlane tries them, with what each did for this variant. */
+export function traceAttribute(rules: Rule[], attribute: string, v: SourceVariant, currency = "USD"): TraceStep[] {
+  let used = false;
+  const steps: TraceStep[] = [];
+  for (const rule of rules) {
+    if (isEligibility(rule) || rule.attribute !== attribute) continue;
+    const reads = readsOf(rule, v);
+    if (used) {
+      steps.push({ rule, outcome: "unreached", reads });
+      continue;
+    }
+    const result = evaluate(rule, v, currency);
+    if (result) {
+      used = true;
+      steps.push({ rule, outcome: "used", value: result.value, reads });
+    } else {
+      steps.push({ rule, outcome: "skipped", reason: whyNothing(rule, v), reads });
+    }
+  }
+  return steps;
+}
+
 function validate(destination: PluginId, v: SourceVariant, values: Record<string, AttributeValue>): OfferIssue[] {
   const issues: OfferIssue[] = [];
   const add = (code: IssueCode, attribute: string) => issues.push({ code, severity: issueType(code).severity, attribute });

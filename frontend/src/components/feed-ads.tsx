@@ -1,3 +1,4 @@
+import { SettingsLink } from "@/components/settings-dialog";
 import { useMemo } from "react";
 import { Link, useNavigate } from "react-router";
 import { toast } from "sonner";
@@ -68,9 +69,9 @@ export function FeedAdsTab({ feed }: { feed: Feed }) {
           ) : (
             <>
               Switch on Google Ads for this shop to see campaign spend next to these offers.{" "}
-              <Link to={`/settings#${feed.shopId}`} className="text-brand underline-offset-4 hover:underline">
+              <SettingsLink target={feed.shopId} className="text-brand underline-offset-4 hover:underline">
                 Change plugins
-              </Link>
+              </SettingsLink>
             </>
           )}
         </p>

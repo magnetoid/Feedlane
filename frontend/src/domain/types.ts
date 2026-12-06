@@ -199,6 +199,8 @@ export interface Feed {
    * only when a version built from a newer import is published.
    */
   sourceSnapshot?: string;
+  /** Offers whose Walmart catalog match was confirmed here, so the match no longer holds them back. */
+  confirmedMatches?: string[];
 }
 
 export type Severity = "error" | "warning";

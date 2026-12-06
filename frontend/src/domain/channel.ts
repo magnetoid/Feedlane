@@ -15,8 +15,8 @@ import type { Severity } from "./types";
 export type Channel = "google" | "walmart";
 
 export type GoogleStatus = "approved" | "pending" | "disapproved";
-/** "accepted" means Walmart took the item but hasn't published it yet. */
-export type WalmartStatus = "processing" | "accepted" | "live" | "rejected" | "retrying";
+/** "accepted" means Walmart took the item but hasn't published it yet; "unpublished" that it took it down again. */
+export type WalmartStatus = "processing" | "accepted" | "live" | "unpublished" | "rejected" | "retrying";
 export type ChannelStatus = GoogleStatus | WalmartStatus;
 
 export interface ChannelIssueType {
@@ -86,6 +86,31 @@ export const CHANNEL_ISSUES = {
     detail: "Walmart couldn't process these items, for reasons on its side. Nothing in the item data needs changing.",
     fix: "Nothing to do: Feedlane retries with a longer wait each time, up to 5 tries, then asks you to look.",
   },
+  unpublished_price: {
+    channel: "walmart",
+    severity: "error",
+    title: "Unpublished: Walmart thinks the price is too high",
+    wording: "REASONABLE_PRICE_NOT_SATISFIED",
+    detail: "Walmart accepted these, then took them off the site because the price is well above what it sees elsewhere.",
+    fix: "Lower the price in the shop, then send the update.",
+    attribute: "price",
+  },
+  unpublished_image: {
+    channel: "walmart",
+    severity: "error",
+    title: "Unpublished: the main image is missing",
+    wording: "PRIMARY_IMAGE_MISSING",
+    detail: "Walmart accepted these, but has no main image for them now, so shoppers can't see them.",
+    fix: "Check the main image in the shop, then send the update.",
+  },
+  unpublished_end_date: {
+    channel: "walmart",
+    severity: "error",
+    title: "Unpublished: the listing's end date has passed",
+    wording: "END_DATE",
+    detail: "The listing has an end date on Walmart that has passed. Feedlane doesn't send end dates, so it was set in Seller Center.",
+    fix: "Remove or extend the end date in Seller Center, then send the update.",
+  },
 } satisfies Record<string, ChannelIssueType>;
 
 export type ChannelIssueCode = keyof typeof CHANNEL_ISSUES;
@@ -120,11 +145,12 @@ export interface WalmartSnapshot {
   items: Record<string, WalmartItemResult>;
 }
 
-export type SubmissionKind = "item_match" | "item_setup" | "price_inventory" | "inventory";
+export type SubmissionKind = "item_match" | "item_setup" | "maintenance" | "price_inventory" | "inventory";
 
 export const SUBMISSION_KIND: Record<SubmissionKind, { label: string; walmartType: string }> = {
   item_match: { label: "Offer on an existing Walmart item", walmartType: "MP_ITEM_MATCH" },
   item_setup: { label: "Full item setup", walmartType: "MP_ITEM" },
+  maintenance: { label: "Listing update", walmartType: "MP_MAINTENANCE" },
   price_inventory: { label: "Price and inventory update", walmartType: "PRICE_AND_INVENTORY" },
   inventory: { label: "Inventory reconciliation", walmartType: "INVENTORY" },
 };
@@ -253,11 +279,28 @@ export interface ChannelState {
   /** Submissions made from the dashboard. Sample history lives with the sample data. */
   submissions: WalmartSubmission[];
   seq: number;
+  /** Decisions on Walmart catalog matches, by feed and then offer. Missing in state saved before match review. */
+  matches?: Record<string, Record<string, MatchDecision>>;
+}
+
+export interface MatchDecision {
+  decision: "confirmed" | "rejected";
+  at: string;
+  by: string;
+}
+
+/** Offers whose Walmart match someone confirmed, sorted. */
+export function confirmedMatches(state: ChannelState, feedId: string): string[] {
+  return Object.entries(state.matches?.[feedId] ?? {})
+    .filter(([, d]) => d.decision === "confirmed")
+    .map(([key]) => key)
+    .sort();
 }
 
 export type ChannelAction =
   | { type: "google/import"; feedId: string; exportId: string }
-  | { type: "walmart/resubmit"; feedId: string; keys: string[]; reason: "resubmit" | "retry" };
+  | { type: "walmart/resubmit"; feedId: string; keys: string[]; reason: "resubmit" | "retry"; kind?: SubmissionKind }
+  | { type: "walmart/decideMatch"; feedId: string; key: string; decision: MatchDecision["decision"] };
 
 /** A Walmart-style feed ID: 32 hex characters, deterministic for the sample. */
 export function walmartFeedId(seed: number): string {
@@ -284,7 +327,7 @@ export function applyChannel(state: ChannelState, action: ChannelAction, meta: {
         id: `sub-${seq}`,
         feedId: action.feedId,
         walmartFeedId: walmartFeedId(seq),
-        kind: "item_setup",
+        kind: action.kind ?? "item_setup",
         submittedAt: meta.at,
         items: action.keys.length,
         keys: action.keys,
@@ -292,6 +335,30 @@ export function applyChannel(state: ChannelState, action: ChannelAction, meta: {
         reason: action.reason,
       };
       return { ...state, seq, submissions: [submission, ...state.submissions] };
+    }
+    case "walmart/decideMatch": {
+      const own = state.matches?.[action.feedId] ?? {};
+      const before = own[action.key]?.decision;
+      // A confirmed match has already gone to Walmart, so it can't be taken back here.
+      const unchanged = own[action.key]?.decision === action.decision;
+      if (before === "confirmed" || unchanged) return state;
+      const matches = {
+        ...state.matches,
+        [action.feedId]: { ...own, [action.key]: { decision: action.decision, at: meta.at, by: meta.actor } },
+      };
+      if (action.decision === "rejected") return { ...state, matches };
+      const seq = state.seq + 1;
+      const submission: WalmartSubmission = {
+        id: `sub-${seq}`,
+        feedId: action.feedId,
+        walmartFeedId: walmartFeedId(seq),
+        kind: "item_match",
+        submittedAt: meta.at,
+        items: 1,
+        keys: [action.key],
+        processingSec: 8,
+      };
+      return { ...state, matches, seq, submissions: [submission, ...state.submissions] };
     }
   }
 }

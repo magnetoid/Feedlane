@@ -1,4 +1,5 @@
 import { plugin } from "./plugins";
+import { scheduleOptions } from "./schedule";
 import type { AuditEntry, PluginId, SettingsState, Shop, ShopPluginChoice } from "./types";
 
 /*
@@ -12,6 +13,7 @@ export type SettingsAction =
   | { type: "shop/setPaused"; shopId: string; paused: boolean }
   | { type: "shop/setPlugin"; shopId: string; pluginId: PluginId; choice: ShopPluginChoice }
   | { type: "feed/setPaused"; feedId: string; paused: boolean }
+  | { type: "feed/setSchedule"; feedId: string; schedule: string }
   // Adding a shop
   | { type: "shop/add"; shop: Shop }
   | { type: "shop/connect"; shopId: string; pluginId: PluginId }
@@ -95,6 +97,14 @@ export function applySettings(state: SettingsState, action: SettingsAction, meta
       if (!feed || feed.paused === action.paused) return state;
       entry = { scope: feed.name, setting: "Feed", from: pausedLabel(feed.paused), to: pausedLabel(action.paused) };
       feed.paused = action.paused;
+      break;
+    }
+    case "feed/setSchedule": {
+      const feed = next.feeds.find((f) => f.id === action.feedId);
+      if (!feed || feed.schedule === action.schedule) return state;
+      if (!scheduleOptions(feed.delivery).some((o) => o.label === action.schedule)) return state;
+      entry = { scope: feed.name, setting: "Schedule", from: feed.schedule, to: action.schedule };
+      feed.schedule = action.schedule;
       break;
     }
     case "shop/add": {

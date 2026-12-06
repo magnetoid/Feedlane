@@ -1,3 +1,4 @@
+import { SettingsLink } from "@/components/settings-dialog";
 import { Plus } from "lucide-react";
 import { Link } from "react-router";
 import { PageHeader, Panel } from "@/components/page";
@@ -82,9 +83,9 @@ export function ShopsPage() {
                   {plural(PLUGINS.filter((def) => effectivePlugin(settings, shop.id, def.id).status === "off").length, "other plugin")}{" "}
                   off for this shop.
                 </p>
-                <Link to={`/settings#${shop.id}`} className="text-brand underline-offset-4 hover:underline">
+                <SettingsLink target={shop.id} className="text-brand underline-offset-4 hover:underline">
                   Change plugins for {shop.name}
-                </Link>
+                </SettingsLink>
               </div>
             </Panel>
           );

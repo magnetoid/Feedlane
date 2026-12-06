@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { catalogFor } from "@/data/catalog";
 import { initialRules, JANUS_PROPOSALS } from "@/data/rulesets";
 import { isValid13 } from "./catalog";
-import { publishedRuleset } from "./rulesets";
-import { buildFeed, diffBuilds, insertRule, moveRule, slotOf, type Rule } from "./rules";
+import { publishedRuleset, ruleSince } from "./rulesets";
+import { buildFeed, diffBuilds, insertRule, moveRule, slotOf, specFor, traceAttribute, type Rule } from "./rules";
 
 const state = initialRules();
 const rulesFor = (feedId: string) => publishedRuleset(state, feedId).rules;
@@ -128,4 +128,48 @@ describe("moving rules", () => {
     const p = JANUS_PROPOSALS.find((x) => x.code === "gtin_missing")!;
     return insertRule(rulesFor("feed-ib-google"), { ...p.rule, id: "test" } as Rule);
   }
+});
+
+describe("value trace", () => {
+  const rules = rulesFor("feed-ib-google");
+  const build = buildFeed(ib, rules, "google-merchant");
+  const sent = build.offers.filter((o) => o.status !== "excluded");
+
+  it("agrees with the build for every offer and attribute", () => {
+    // One expect at the end: one per offer and attribute runs past the time limit on a busy machine.
+    const disagree: string[] = [];
+    for (const o of sent) {
+      for (const a of specFor("google-merchant").attributes) {
+        const used = traceAttribute(rules, a.name, o.variant).filter((s) => s.outcome === "used");
+        const built = o.values[a.name];
+        const agrees =
+          used.length <= 1 && (used[0]?.value ?? "") === built.value && (!used[0] || used[0].rule.id === built.ruleId);
+        if (!agrees) disagree.push(`${o.key} ${a.name}`);
+      }
+    }
+    expect(disagree).toEqual([]);
+  });
+
+  it("says why each rule before the one used gave nothing, and marks the ones after it", () => {
+    const steps = sent.flatMap((o) => specFor("google-merchant").attributes.map((a) => traceAttribute(rules, a.name, o.variant)));
+    for (const trace of steps) {
+      const at = trace.findIndex((s) => s.outcome === "used");
+      trace.forEach((s, i) => {
+        if (at === -1 || i < at) expect(s.outcome === "skipped" && !!s.reason).toBe(true);
+        if (at !== -1 && i > at) expect(s.outcome).toBe("unreached");
+      });
+    }
+    expect(steps.some((t) => t.some((s) => s.outcome === "skipped") && t.some((s) => s.outcome === "used"))).toBe(true);
+  });
+
+  it("lists the shop fields a title template reads", () => {
+    const step = traceAttribute(rules, "title", sent[0].variant).find((s) => s.rule.kind === "template")!;
+    expect(step.reads.map((r) => r.field)).toEqual(["title", "edition", "author"]);
+  });
+
+  it("finds the version a rule first appeared in", () => {
+    const template = rules.find((r) => r.origin === "template")!;
+    expect(ruleSince(state, "feed-ib-google", template.id)?.version).toBe(1);
+    expect(ruleSince(state, "feed-ib-google", "no-such-rule")).toBeUndefined();
+  });
 });

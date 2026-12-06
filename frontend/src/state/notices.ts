@@ -88,6 +88,17 @@ export function useNotices(feeds?: Feed[]): Notice[] {
           link: `/feeds/${f.id}?tab=channel`,
         });
       }
+      const unpublished = r.counts.unpublished ?? 0;
+      if (f.destination === "walmart-us" && unpublished > 0) {
+        notices.push({
+          id: `walmart-unpublished:${f.id}:${unpublished}`,
+          kind: "walmart",
+          at: r.asOf,
+          title: `Walmart unpublished ${plural(unpublished, "listing")}: ${f.name}`,
+          detail: "They were accepted, but shoppers can't see them. The feed's Walmart results give the reason for each.",
+          link: `/feeds/${f.id}?tab=channel`,
+        });
+      }
       if (f.destination === "walmart-us" && rejected > 0) {
         notices.push({
           id: `walmart:${f.id}:${rejected}`,

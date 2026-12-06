@@ -1,3 +1,4 @@
+import { SettingsLink } from "@/components/settings-dialog";
 import { Link } from "react-router";
 import { channelAnchor } from "@/components/channel-results";
 import { FeedCard } from "@/components/feed-card";
@@ -94,9 +95,9 @@ export function OverviewPage() {
             ) : (
               <>
                 Turn on a destination for the shop in{" "}
-                <Link to="/settings" className="text-brand hover:underline">
+                <SettingsLink className="text-brand hover:underline">
                   Settings
-                </Link>
+                </SettingsLink>
                 , then set up its feed.
               </>
             )}

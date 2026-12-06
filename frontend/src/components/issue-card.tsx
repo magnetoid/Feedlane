@@ -1,3 +1,4 @@
+import { SettingsLink } from "@/components/settings-dialog";
 import { ChevronDown, Download, Sparkles } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
@@ -105,6 +106,11 @@ export function IssueCard({
           <span>
             Field <code className="font-mono text-ink">{group.attribute}</code>
           </span>
+          {group.code === "match_title" && (
+            <Link to={`/feeds/${feed.id}?tab=connector`} className="text-brand underline-offset-4 hover:underline">
+              Review these matches
+            </Link>
+          )}
           <button
             type="button"
             className="inline-flex items-center gap-1 text-brand underline-offset-4 hover:underline"
@@ -164,9 +170,9 @@ function JanusBlock({ proposal, group, feed, build }: { proposal: JanusProposal;
           rules
         </Link>{" "}
         yourself, or turn Janus on in{" "}
-        <Link to={`/settings#${feed.shopId}`} className="text-brand underline-offset-4 hover:underline">
+        <SettingsLink target={feed.shopId} className="text-brand underline-offset-4 hover:underline">
           Settings
-        </Link>
+        </SettingsLink>
         .
       </div>
     );

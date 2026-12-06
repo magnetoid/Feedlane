@@ -3,7 +3,7 @@ import { registerCatalog } from "@/data/catalog";
 import { initialChannel } from "@/data/channel";
 import { initialRules } from "@/data/rulesets";
 import { initialSettings, RUNS } from "@/data/sample";
-import { applyChannel, type ChannelAction, type ChannelState } from "@/domain/channel";
+import { applyChannel, confirmedMatches, type ChannelAction, type ChannelState } from "@/domain/channel";
 import { applySettings, type SettingsAction } from "@/domain/reducer";
 import { applyRules as applyRulesAction, type RulesAction, type RulesState } from "@/domain/rulesets";
 import { applyRuns as applyRunsAction, initialRunsState, sourceSnapshotOf, type RunsAction, type RunsState } from "@/domain/runs";
@@ -54,7 +54,7 @@ type SavedSettings = {
   revision: number;
   workspace: Pick<SettingsState["workspace"], "paused" | "plugins">;
   shops: Pick<Shop, "id" | "paused" | "plugins">[];
-  feeds: Pick<Feed, "id" | "paused">[];
+  feeds: (Pick<Feed, "id" | "paused"> & Partial<Pick<Feed, "schedule">>)[];
   /** Shops added in the dashboard, and their feeds, saved whole. */
   added?: { shops: Shop[]; feeds: Feed[] };
   audit: SettingsState["audit"];
@@ -67,7 +67,7 @@ function toSaved(s: SettingsState): SavedSettings {
     revision: s.revision,
     workspace: { paused: s.workspace.paused, plugins: s.workspace.plugins },
     shops: s.shops.filter((shop) => !shop.addedAt).map(({ id, paused, plugins }) => ({ id, paused, plugins })),
-    feeds: s.feeds.filter((f) => !addedIds.has(f.shopId)).map(({ id, paused }) => ({ id, paused })),
+    feeds: s.feeds.filter((f) => !addedIds.has(f.shopId)).map(({ id, paused, schedule }) => ({ id, paused, schedule })),
     added: { shops: added, feeds: s.feeds.filter((f) => addedIds.has(f.shopId)) },
     audit: s.audit,
   };
@@ -204,10 +204,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       ...settings,
       feeds: settings.feeds.map((f) => {
         const sourceSnapshot = sourceSnapshotOf(runs, f.id);
-        return sourceSnapshot ? { ...f, sourceSnapshot } : f;
+        const confirmed = confirmedMatches(channel, f.id);
+        return {
+          ...f,
+          ...(sourceSnapshot && { sourceSnapshot }),
+          ...(confirmed.length > 0 && { confirmedMatches: confirmed }),
+        };
       }),
     }),
-    [settings, runs],
+    [settings, runs, channel],
   );
 
   const setScope = useCallback((next: string) => {

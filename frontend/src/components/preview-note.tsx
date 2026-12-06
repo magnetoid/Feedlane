@@ -1,4 +1,4 @@
-import { Link } from "react-router";
+import { SettingsLink } from "@/components/settings-dialog";
 import { plugin, STAGE_LABEL } from "@/domain/plugins";
 import type { PluginId } from "@/domain/types";
 import { StagePill } from "./status";
@@ -21,9 +21,9 @@ export function PreviewNote({ pluginId, children }: { pluginId?: PluginId; child
         </span>
       </p>
       {def && (
-        <Link to="/settings#plugins" className="text-brand underline-offset-4 hover:underline">
+        <SettingsLink target="plugins" className="text-brand underline-offset-4 hover:underline">
           Allow it in Settings
-        </Link>
+        </SettingsLink>
       )}
     </div>
   );

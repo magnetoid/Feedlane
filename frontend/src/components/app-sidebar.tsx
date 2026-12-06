@@ -33,7 +33,7 @@ export function AppSidebar() {
   const { settings, rules } = useStore();
   const { shops, feeds, feedIds } = useScoped();
   const builds = usePublishedBuilds(feeds);
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const ws = workspaceState(settings.workspace);
   const channel = useChannelResultsMap(feeds);
   const errorCount =
@@ -45,7 +45,8 @@ export function AppSidebar() {
     rules.rulesets.filter((r) => r.status === "pending" && feedIds.has(r.feedId)).length +
     shops.reduce((n, s) => n + (s.setup?.pendingFeeds.length ?? 0), 0);
 
-  const isActive = (to: string, end?: boolean) => (end ? pathname === to : pathname.startsWith(to));
+  // Settings is a popup over the current page, so it never takes the lane marking from that page.
+  const isActive = (to: string, end?: boolean) => !to.startsWith("#") && (end ? pathname === to : pathname.startsWith(to));
 
   const badge = (to: string) => {
     if (to === "/issues" && errorCount > 0)
@@ -74,7 +75,7 @@ export function AppSidebar() {
       {list.map((item) => (
         <SidebarMenuItem key={item.to}>
           <SidebarMenuButton asChild isActive={isActive(item.to, item.end)} className={ITEM}>
-            <NavLink to={item.to} end={item.end}>
+            <NavLink to={item.to.startsWith("#") ? { pathname, search, hash: item.to } : item.to} end={item.end}>
               <item.icon />
               <span>{item.label}</span>
             </NavLink>

@@ -23,7 +23,9 @@ import { ago } from "./sample";
 
     Irving Books on Walmart: of 397 offers sent, 8 are still processing, 3 full item setups
       were rejected because Walmart couldn't download the image, 2 hit a Walmart system
-      error and are being retried, 6 were accepted but aren't published yet, 378 are live.
+      error and are being retried, 6 were accepted but aren't published yet, 6 went live and
+      were unpublished again (3 for price, 2 for a missing image, 1 past its end date) and
+      372 are live.
 
     Outlet on Google: 2 offers disapproved for availability, cleared in the newer export.
 */
@@ -156,6 +158,9 @@ function walmart() {
   const items: Record<string, WalmartItemResult> = {};
   const set = (keys: string[], r: WalmartItemResult) => keys.forEach((k) => (items[k] = r));
   set(matched, { status: "live" });
+  set(matched.slice(0, 3), { status: "unpublished", issue: "unpublished_price" });
+  set(matched.slice(3, 5), { status: "unpublished", issue: "unpublished_image" });
+  set(matched.slice(5, 6), { status: "unpublished", issue: "unpublished_end_date" });
   set(setupLive, { status: "live" });
   set(accepted, { status: "accepted" });
   set(retrying, { status: "retrying", issue: "system_error", attempts: 3, nextRetryAt: ago(-(60 * 7 + 20)) });

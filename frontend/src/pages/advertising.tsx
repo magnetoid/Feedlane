@@ -1,3 +1,4 @@
+import { SettingsLink } from "@/components/settings-dialog";
 import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { ChartLegend, SpendSalesChart, SpendSalesTable } from "@/components/ad-chart";
@@ -333,9 +334,9 @@ function NotReadingNote({ campaigns, shops }: { campaigns: Campaign[]; shops: Sh
           <li key={`${shopId}:${id}`}>
             {plugin(id).name} isn't on for {shop?.name}, so {group.length === 1 ? "its campaign isn't" : `its ${group.length} campaigns aren't`}{" "}
             shown.{" "}
-            <Link to={`/settings#${shopId}`} className="text-brand underline-offset-4 hover:underline">
+            <SettingsLink target={shopId} className="text-brand underline-offset-4 hover:underline">
               Change plugins for {shop?.name}
-            </Link>
+            </SettingsLink>
           </li>
         );
       })}
@@ -397,16 +398,16 @@ function AdChannels({ shops }: { shops: Shop[] }) {
   const ads = PLUGINS.filter((p) => p.category === "ads");
   const unused = ads.filter((p) => shops.every((s) => effectivePlugin(settings, s.id, p.id).status !== "on"));
   if (unused.length === 0) return null;
-  const settingsLink = shops.length === 1 ? `/settings#${shops[0].id}` : "/settings#plugins";
+  const settingsTarget = shops.length === 1 ? shops[0].id : "plugins";
 
   return (
     <Section
       title="More ad channels"
       description="Paid-ads plugins that aren't on for these shops. Each reads results from its ad account; it needs the shopping channel or marketplace it advertises."
       actions={
-        <Link to={settingsLink} className="shrink-0 text-brand underline-offset-4 hover:underline">
+        <SettingsLink target={settingsTarget} className="shrink-0 text-brand underline-offset-4 hover:underline">
           Plugin settings
-        </Link>
+        </SettingsLink>
       }
     >
       <Panel>
@@ -458,9 +459,9 @@ function NoResults({ shops, notReading }: { shops: Shop[]; notReading: Campaign[
         {notReading.length > 0
           ? "Switch on Google Ads or Walmart Connect for a shop to see what its campaigns spend and sell."
           : "Connect Google Ads or Walmart Connect for a shop to see what its campaigns spend and sell."}{" "}
-        <Link to={shops.length === 1 ? `/settings#${shops[0].id}` : "/settings#plugins"} className="text-brand underline-offset-4 hover:underline">
+        <SettingsLink target={shops.length === 1 ? shops[0].id : "plugins"} className="text-brand underline-offset-4 hover:underline">
           Open plugin settings
-        </Link>
+        </SettingsLink>
       </EmptyState>
       <AdChannels shops={shops} />
     </div>

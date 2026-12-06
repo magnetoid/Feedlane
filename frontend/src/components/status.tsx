@@ -32,7 +32,8 @@ const OTHER_LABEL: Record<Exclude<EffectiveStatus, "on">, string> = {
   waiting: "Waiting",
 };
 
-function Pill({ tone, children, className }: { tone: string; children: React.ReactNode; className?: string }) {
+/** `busy` is for work still in progress: the dot pulses, so it reads as live and not stuck. */
+function Pill({ tone, children, className, busy }: { tone: string; children: React.ReactNode; className?: string; busy?: boolean }) {
   return (
     <span
       className={cn(
@@ -41,7 +42,7 @@ function Pill({ tone, children, className }: { tone: string; children: React.Rea
         className,
       )}
     >
-      <span aria-hidden className="size-1.5 rounded-full bg-current" />
+      <span aria-hidden className={cn("size-1.5 rounded-full bg-current", busy && "pulse-dot")} />
       {children}
     </span>
   );
@@ -92,7 +93,11 @@ const RUN: Record<RunStatus, { label: string; tone: string }> = {
 };
 
 export function RunPill({ status }: { status: RunStatus }) {
-  return <Pill tone={RUN[status].tone}>{RUN[status].label}</Pill>;
+  return (
+    <Pill tone={RUN[status].tone} busy={status === "processing"}>
+      {RUN[status].label}
+    </Pill>
+  );
 }
 
 const OFFER: Record<OfferStatus, { label: string; tone: string }> = {

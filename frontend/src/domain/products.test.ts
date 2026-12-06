@@ -42,7 +42,7 @@ describe("where each product stands in a feed", () => {
   });
 
   it("adds up to the Walmart results, with the rest not on the pilot list", () => {
-    expect(tally(context(feed("feed-ib-walmart")))).toEqual({ live: 378, waiting: 16, problem: 3, fails: 15, "left-out": 872 });
+    expect(tally(context(feed("feed-ib-walmart")))).toEqual({ live: 372, waiting: 16, problem: 9, fails: 15, "left-out": 872 });
   });
 
   it("marks the outlet's drafted and deleted books as leaving with the held run", () => {

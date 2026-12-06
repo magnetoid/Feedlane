@@ -223,9 +223,14 @@
   border-radius: 2px;
   background: repeating-linear-gradient(to bottom, var(--lane-mark) 0 6px, transparent 6px 10px);
   opacity: 0;
+  transform: scaleY(0.3);
+  transition:
+    opacity 0.18s ease-out,
+    transform 0.22s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 .nav-lane[data-active="true"]::before {
   opacity: 1;
+  transform: none;
 }
 
 /* The lane: dashed markings that run once when a feed lane first appears. */
@@ -245,8 +250,64 @@
 .lane-dashes {
   animation: lane-run 1.2s cubic-bezier(0.2, 0.7, 0.2, 1) 1 both;
 }
+/* The band under the markings fills from the shop end to the channel end, once, with them. */
+@keyframes lane-fill {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+.lane-band {
+  animation: lane-fill 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) 1 both;
+}
+
+/*
+  Motion that answers an action. "reveal" is for content someone just opened: a trace, a tab,
+  an expanded row. "pulse-dot" marks work still in progress, so it reads as live and not stuck.
+*/
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.reveal {
+  animation: reveal 0.18s ease-out both;
+}
+@keyframes pulse-dot {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 45%, transparent);
+  }
+  70%,
+  to {
+    box-shadow: 0 0 0 5px transparent;
+  }
+}
+.pulse-dot {
+  animation: pulse-dot 1.8s ease-out infinite;
+}
+/* A confirmation that swaps in for a moment, such as the tick after copying. */
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+.pop {
+  animation: pop 0.2s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .lane-dashes {
+  .lane-dashes,
+  .lane-band,
+  .reveal,
+  .pulse-dot,
+  .pop {
     animation: none;
+  }
+  .nav-lane::before {
+    transition: none;
   }
 }

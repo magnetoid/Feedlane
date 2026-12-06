@@ -1,12 +1,13 @@
-import { ChevronDown, Search } from "lucide-react";
-import { useEffect, useState } from "react";
-import { Link, useLocation } from "react-router";
+import { Blocks, Building2, ChevronDown, History, ListTree, Search, Store } from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { useChange } from "@/components/change-dialog";
-import { PageHeader, Panel, Section } from "@/components/page";
+import { Panel, Section } from "@/components/page";
 import { Segmented } from "@/components/segmented";
 import { EffectiveState, StagePill } from "@/components/status";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -21,40 +22,121 @@ import { cn } from "@/lib/utils";
 import { clearRead } from "@/state/notices";
 import { useStore } from "@/state/store";
 
-export function SettingsPage() {
-  const { reset } = useStore();
-  const { hash } = useLocation();
+/*
+  Settings open in a popup over whatever page you're on, so a switch can be changed without
+  losing your place. The popup is driven by the address (#settings, #settings/plugins,
+  #settings/<shop id>), so links and the back button work.
+*/
 
-  useEffect(() => {
-    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: "start" });
-  }, [hash]);
+const SECTIONS = [
+  { id: "workspace", label: "Workspace", icon: Building2 },
+  { id: "plugins", label: "Plugins", icon: Blocks },
+  { id: "shops", label: "Shops", icon: Store },
+  { id: "feeds", label: "Feeds", icon: ListTree },
+  { id: "changes", label: "Recent changes", icon: History },
+] as const;
+type SectionId = (typeof SECTIONS)[number]["id"];
+
+const settingsHash = (target?: string) => (target ? `#settings/${target}` : "#settings");
+
+/* Where a settings address points: null when the popup is closed. */
+function readHash(hash: string): { section: SectionId; anchor?: string } | null {
+  if (hash !== "#settings" && !hash.startsWith("#settings/")) return null;
+  const target = hash.slice("#settings/".length);
+  if (!target) return { section: "workspace" };
+  const section = SECTIONS.find((s) => s.id === target);
+  return section ? { section: section.id } : { section: "shops", anchor: target };
+}
+
+/* A link that opens the settings popup on the current page. Target is a section or a shop id. */
+export function SettingsLink({ target, className, children }: { target?: string; className?: string; children: ReactNode }) {
+  const { pathname, search } = useLocation();
+  return (
+    <Link to={{ pathname, search, hash: settingsHash(target) }} className={className}>
+      {children}
+    </Link>
+  );
+}
+
+export function SettingsDialog() {
+  const { reset } = useStore();
+  const { pathname, search, hash } = useLocation();
+  const navigate = useNavigate();
+  const at = readHash(hash);
+
+  const close = () => navigate({ pathname, search }, { replace: true });
+  const go = (section: SectionId) => navigate({ pathname, search, hash: settingsHash(section) }, { replace: true });
 
   return (
-    <>
-      <PageHeader
-        title="Settings"
-        description="Switches apply from the workspace down to each shop, its plugins and its feeds. A paused or disallowed level wins over anything switched on below it, and every control shows what is actually in effect."
-        actions={
-          <Button
-            variant="outline"
-            onClick={() => {
-              reset();
-              clearRead();
-              toast.success("Sample data restored", { description: "Switches, rule versions and drafts are back to the sample." });
-            }}
-          >
-            Restore sample data
-          </Button>
-        }
-      />
-      <div className="space-y-10">
-        <WorkspaceSection />
-        <PluginsSection />
-        <ShopsSection />
-        <FeedsSection />
-        <ChangesSection />
-      </div>
-    </>
+    <Dialog open={at !== null} onOpenChange={(open) => !open && close()}>
+      <DialogContent className="flex h-[min(48rem,calc(100dvh-2rem))] flex-col gap-0 overflow-hidden bg-paper p-0 sm:max-w-[68rem]">
+        <DialogHeader className="shrink-0 gap-1 border-b border-line bg-surface px-5 py-4 pr-14 text-left">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <DialogTitle>Settings</DialogTitle>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                reset();
+                clearRead();
+                toast.success("Sample data restored", { description: "Switches, rule versions and drafts are back to the sample." });
+              }}
+            >
+              Restore sample data
+            </Button>
+          </div>
+          <DialogDescription className="max-w-[80ch] text-ink-2">
+            Switches apply from the workspace down to each shop, its plugins and its feeds. A paused or disallowed level
+            wins over anything switched on below it.
+          </DialogDescription>
+        </DialogHeader>
+
+        {at && (
+          <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+            <nav aria-label="Settings sections" className="shrink-0 border-b border-line bg-surface md:w-52 md:border-r md:border-b-0">
+              <ul className="flex gap-0.5 overflow-x-auto p-2 md:flex-col md:p-3">
+                {SECTIONS.map((s) => {
+                  const current = s.id === at.section;
+                  return (
+                    <li key={s.id} className="shrink-0">
+                      <button
+                        type="button"
+                        aria-current={current ? "page" : undefined}
+                        onClick={() => go(s.id)}
+                        className={cn(
+                          "flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                          current ? "bg-brand-soft font-medium text-brand-strong" : "text-ink-2 hover:bg-hover hover:text-ink",
+                        )}
+                      >
+                        <s.icon className="size-4 shrink-0" aria-hidden />
+                        {s.label}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </nav>
+            <SectionBody key={at.section} section={at.section} anchor={at.anchor} />
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function SectionBody({ section, anchor }: { section: SectionId; anchor?: string }) {
+  useEffect(() => {
+    if (anchor) document.getElementById(anchor)?.scrollIntoView({ block: "start" });
+  }, [anchor]);
+
+  return (
+    <div className="reveal @container min-h-0 flex-1 overflow-y-auto px-5 py-5 md:px-6">
+      {section === "workspace" && <WorkspaceSection />}
+      {section === "plugins" && <PluginsSection />}
+      {section === "shops" && <ShopsSection />}
+      {section === "feeds" && <FeedsSection />}
+      {section === "changes" && <ChangesSection />}
+    </div>
   );
 }
 
@@ -89,7 +171,7 @@ function WorkspaceSection() {
 
   return (
     <Section id="workspace" title="Workspace">
-      <Panel className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between">
+      <Panel className="flex flex-col gap-4 p-5 @min-[40rem]:flex-row @min-[40rem]:items-center @min-[40rem]:justify-between">
         <div className="max-w-[60ch]">
           <p className="font-medium text-ink">{ws.name}</p>
           <p className="mt-0.5 text-ink-2">
@@ -100,7 +182,7 @@ function WorkspaceSection() {
             <p className="mt-2 text-error">Suspended by the platform. Only the platform can lift a suspension.</p>
           )}
         </div>
-        <div className="flex flex-col items-start gap-2 md:items-end">
+        <div className="flex flex-col items-start gap-2 @min-[40rem]:items-end">
           <ActiveSwitch
             id="ws-active"
             label="Workspace active"
@@ -363,14 +445,14 @@ function ShopSettings({ shop }: { shop: Shop }) {
 
   return (
     <Panel>
-      <div id={shop.id} className="flex scroll-mt-20 flex-col gap-3 border-b border-line p-5 md:flex-row md:items-center md:justify-between">
+      <div id={shop.id} className="flex scroll-mt-4 flex-col gap-3 border-b border-line p-5 @min-[40rem]:flex-row @min-[40rem]:items-center @min-[40rem]:justify-between">
         <div>
           <p className="font-medium text-ink">{shop.name}</p>
           <p className="text-ink-2">
             {shop.domain}, {shop.market}, {shop.currency}
           </p>
         </div>
-        <div className="flex flex-col items-start gap-2 md:items-end">
+        <div className="flex flex-col items-start gap-2 @min-[40rem]:items-end">
           <ActiveSwitch
             id={`shop-active-${shop.id}`}
             label={`${shop.name} active`}
@@ -449,7 +531,7 @@ function ShopPluginRow({
   const conn = def.connection && def.stage === "available" ? (shop.connections[def.id] ?? "missing") : null;
   const selectId = `plugin-${shop.id}-${def.id}`;
   return (
-    <li className="grid gap-3 px-5 py-3.5 md:grid-cols-[minmax(0,1fr)_15rem_minmax(0,1fr)] md:items-center">
+    <li className="grid gap-3 px-5 py-3.5 @min-[40rem]:grid-cols-[minmax(0,1fr)_15rem_minmax(0,1fr)] @min-[40rem]:items-center">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <label htmlFor={selectId} className="font-medium text-ink">
@@ -474,7 +556,7 @@ function ShopPluginRow({
           <SelectItem value="off">Off</SelectItem>
         </SelectContent>
       </Select>
-      <EffectiveState effective={effectivePlugin(settings, shop.id, def.id)} kind="plugin" className="md:justify-end" />
+      <EffectiveState effective={effectivePlugin(settings, shop.id, def.id)} kind="plugin" className="@min-[40rem]:justify-end" />
     </li>
   );
 }
@@ -542,7 +624,16 @@ function FeedsSection() {
 function ChangesSection() {
   const { settings } = useStore();
   return (
-    <Section id="changes" title="Recent changes" description="Every switch change, with who made it and what it was before.">
+    <Section
+      id="changes"
+      title="Recent changes"
+      description="Every switch change, with who made it and what it was before."
+      actions={
+        <Link to="/activity" className="shrink-0 text-brand underline-offset-4 hover:underline">
+          All activity
+        </Link>
+      }
+    >
       <Panel className="overflow-x-auto">
         {settings.audit.length === 0 ? (
           <p className="p-5 text-ink-2">No changes yet.</p>

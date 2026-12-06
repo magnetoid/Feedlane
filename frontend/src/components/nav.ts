@@ -10,6 +10,7 @@ import {
   Package,
   PencilLine,
   RefreshCw,
+  ScrollText,
   Settings2,
   Store,
   Users,
@@ -45,6 +46,7 @@ export const PREVIEWS: NavItem[] = [
 ];
 
 export const WORKSPACE: NavItem[] = [
+  { to: "/activity", label: "Activity", icon: ScrollText },
   { to: "/team", label: "Team", icon: Users },
-  { to: "/settings", label: "Settings", icon: Settings2 },
+  { to: "#settings", label: "Settings", icon: Settings2 },
 ];

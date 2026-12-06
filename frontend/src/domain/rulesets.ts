@@ -83,6 +83,13 @@ export function rulesetVersion(state: RulesState, feedId: string, version: numbe
   return state.rulesets.find((r) => r.feedId === feedId && r.version === version);
 }
 
+/** The published version a rule first appeared in, or nothing if it's only in a draft so far. */
+export function ruleSince(state: RulesState, feedId: string, ruleId: string): Ruleset | undefined {
+  return state.rulesets
+    .filter((r) => r.feedId === feedId && r.version !== undefined && r.rules.some((rule) => rule.id === ruleId))
+    .sort((a, b) => a.version! - b.version!)[0];
+}
+
 export function pendingRulesets(state: RulesState): Ruleset[] {
   return state.rulesets.filter((r) => r.status === "pending");
 }

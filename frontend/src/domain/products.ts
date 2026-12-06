@@ -55,6 +55,7 @@ const CHANNEL_LABEL: Record<string, { state: ListingState; label: string; detail
   processing: { state: "waiting", label: "Processing", detail: "Walmart is still processing it." },
   retrying: { state: "waiting", label: "Retrying", detail: "Walmart hit a system error; Feedlane is retrying." },
   rejected: { state: "problem", label: "Rejected" },
+  unpublished: { state: "problem", label: "Unpublished" },
 };
 
 export function listingFor(key: string, ctx: FeedContext): Listing {

@@ -6,8 +6,8 @@ import { cn } from "@/lib/utils";
 /*
   The lane: a feed's catalog drawn as a road that narrows from what's in the shop to what
   the channel accepted. Its width at each stage is the share of source items still in the
-  feed, so the drop-offs are visible at a glance. The dashed lane markings run once when
-  it appears.
+  feed, so the drop-offs are visible at a glance. The band fills and the dashed lane markings
+  run once when it appears.
 */
 
 interface Stage {
@@ -37,6 +37,7 @@ function stagesFor(c: FeedCounts, ch: ChannelResults): Stage[] {
         count: ch.accepted,
         note: joinParts([
           n("rejected") && `${num(n("rejected"))} rejected`,
+          n("unpublished") && `${num(n("unpublished"))} unpublished`,
           n("retrying") && `${num(n("retrying"))} retrying`,
           n("accepted") && `${num(n("accepted"))} publishing`,
         ]),
@@ -100,7 +101,7 @@ export function FeedLane({
       </div>
 
       <div className="relative my-2 h-10" aria-hidden>
-        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className={cn("absolute inset-0 h-full w-full", live && "lane-band")}>
           <polygon points={bandPoints(stages, counts.source)} className={live ? "fill-brand" : "fill-line-strong"} />
         </svg>
         <div

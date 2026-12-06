@@ -59,9 +59,12 @@ describe("Walmart item results", () => {
   it("accounts for every one of the 397 offers sent", () => {
     const r = walmartResults(ibWalmart, walmartSnapshot(), [], now);
     expect(r.sent).toBe(397);
-    expect(r.counts).toEqual({ live: 378, accepted: 6, processing: 8, retrying: 2, rejected: 3 });
+    expect(r.counts).toEqual({ live: 372, accepted: 6, processing: 8, retrying: 2, unpublished: 6, rejected: 3 });
     expect(r.groups.map((g) => [g.code, g.offerKeys.length])).toEqual([
       ["image_download", 3],
+      ["unpublished_price", 3],
+      ["unpublished_image", 2],
+      ["unpublished_end_date", 1],
       ["system_error", 2],
     ]);
   });
@@ -88,7 +91,7 @@ describe("Walmart item results", () => {
     const after = walmartResults(ibWalmart, walmartSnapshot(), next.submissions, Date.parse(meta.at) + 60_000);
     expect(after.counts.processing).toBe(8);
     expect(after.counts.accepted).toBe(9);
-    expect(after.groups.map((g) => g.code)).toEqual(["system_error"]);
+    expect(after.groups.map((g) => g.code)).toEqual(["unpublished_price", "unpublished_image", "unpublished_end_date", "system_error"]);
   });
 
   it("ignores an empty resubmission", () => {

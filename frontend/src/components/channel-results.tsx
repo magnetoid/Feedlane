@@ -46,11 +46,12 @@ const STATUS: Record<ChannelStatus, { label: string; bar: string }> = {
   retrying: { label: "Retrying", bar: "bg-warn" },
   disapproved: { label: "Disapproved", bar: "bg-error" },
   rejected: { label: "Rejected", bar: "bg-error" },
+  unpublished: { label: "Unpublished", bar: "bg-error/60" },
 };
 
 const ORDER: Record<ChannelResults["channel"], ChannelStatus[]> = {
   google: ["approved", "pending", "disapproved"],
-  walmart: ["live", "accepted", "processing", "retrying", "rejected"],
+  walmart: ["live", "accepted", "processing", "retrying", "unpublished", "rejected"],
 };
 
 function StatusBreakdown({ results }: { results: ChannelResults }) {
@@ -92,6 +93,11 @@ function itemDetail(group: ChannelIssueGroup, offer: BuiltOffer, item?: ChannelI
       return v.link?.value ?? "";
     case "image_overlay":
       return v.image_link?.value ?? "";
+    case "unpublished_price":
+      return `Feed sends ${v.price?.value}`;
+    case "unpublished_end_date":
+      return "End date set in Seller Center";
+    case "unpublished_image":
     case "image_download":
       return offer.variant.fields.image;
     case "system_error":
@@ -199,6 +205,9 @@ export const channelAnchor = (feedId: string, code: string) => `${feedId}-channe
 function IssueAction({ group, feed, results }: { group: ChannelIssueGroup; feed: Feed; results: ChannelResults }) {
   if (group.code === "image_download")
     return <ResubmitButton feed={feed} keys={group.offerKeys} reason="resubmit" />;
+  if (group.code === "unpublished_price") return <ResubmitButton feed={feed} keys={group.offerKeys} reason="resubmit" kind="price_inventory" />;
+  if (group.code === "unpublished_image" || group.code === "unpublished_end_date")
+    return <ResubmitButton feed={feed} keys={group.offerKeys} reason="resubmit" kind="maintenance" />;
   if (group.code === "system_error") return <ResubmitButton feed={feed} keys={group.offerKeys} reason="retry" />;
   return <ImportExportButton feed={feed} results={results} variant="outline" />;
 }
@@ -209,17 +218,20 @@ function ResubmitButton({
   feed,
   keys,
   reason,
+  kind,
 }: {
   feed: Feed;
   keys: string[];
   reason: "resubmit" | "retry";
+  /** Set when the items are already on Walmart and only need an update. */
+  kind?: "maintenance" | "price_inventory";
 }) {
   const { settings, applyChannel } = useStore();
   const build = usePublishedBuild(feed);
   const [open, setOpen] = useState(false);
   const eff = effectiveFeed(settings, feed.id);
   const blocked = eff.status !== "on";
-  const label = reason === "retry" ? "Retry now" : `Resubmit ${plural(keys.length, "SKU")}`;
+  const label = reason === "retry" ? "Retry now" : `${kind ? "Send update for" : "Resubmit"} ${plural(keys.length, "SKU")}`;
 
   return (
     <>
@@ -235,11 +247,13 @@ function ResubmitButton({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>{reason === "retry" ? `Retry ${plural(keys.length, "SKU")} now?` : `${label} to Walmart?`}</DialogTitle>
+            <DialogTitle>{reason === "retry" ? `Retry ${plural(keys.length, "SKU")} now?` : kind ? `${label}?` : `${label} to Walmart?`}</DialogTitle>
             <DialogDescription>
               {reason === "retry"
                 ? "Walmart reported a system error for these. Retrying sends the same data again now instead of waiting for the next automatic try."
-                : "Feedlane sends only these SKUs, as a new full item setup. Do this once the cause is fixed: Feedlane can't check your image host from here."}
+                : kind
+                  ? "Feedlane sends Walmart the current data for only these SKUs. Do this once the cause is fixed. Walmart decides whether to publish them again."
+                  : "Feedlane sends only these SKUs, as a new full item setup. Do this once the cause is fixed: Feedlane can't check your image host from here."}
             </DialogDescription>
           </DialogHeader>
           <ul className="max-h-56 divide-y divide-line overflow-y-auto rounded-md border border-line">
@@ -259,9 +273,9 @@ function ResubmitButton({
             </Button>
             <Button
               onClick={() => {
-                applyChannel({ type: "walmart/resubmit", feedId: feed.id, keys, reason });
+                applyChannel({ type: "walmart/resubmit", feedId: feed.id, keys, reason, kind });
                 setOpen(false);
-                toast.success(reason === "retry" ? "Sent again" : "Resubmitted", {
+                toast.success(reason === "retry" ? "Sent again" : kind ? "Update sent" : "Resubmitted", {
                   description: "Walmart is processing them. Feedlane reads each SKU's result and shows it here.",
                 });
               }}
@@ -611,6 +625,6 @@ export function channelSummary(results: ChannelResults): { main: string; note?: 
     const note = [c.disapproved && `${num(c.disapproved)} disapproved`, c.pending && `${num(c.pending)} pending`].filter(Boolean).join(", ");
     return { main: `${num(results.accepted)} approved`, note: note || undefined, bad: !!c.disapproved };
   }
-  const note = [c.rejected && `${num(c.rejected)} rejected`, c.retrying && `${num(c.retrying)} retrying`].filter(Boolean).join(", ");
-  return { main: `${num(results.accepted)} live`, note: note || undefined, bad: !!c.rejected };
+  const note = [c.rejected && `${num(c.rejected)} rejected`, c.unpublished && `${num(c.unpublished)} unpublished`, c.retrying && `${num(c.retrying)} retrying`].filter(Boolean).join(", ");
+  return { main: `${num(results.accepted)} live`, note: note || undefined, bad: !!c.rejected || !!c.unpublished };
 }
